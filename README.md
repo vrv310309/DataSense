@@ -79,7 +79,11 @@ Run the engine tests with:
 
     pytest -q
 
-The analytics engine is separated from Streamlit UI code so core dataframe operations can be tested independently.
+The analytics engine is separated from Streamlit UI code so core dataframe operations can be tested independently. A reproducible performance baseline is available:
+
+    python benchmarks/profile_engine.py --rows 500000
+
+Use the timings on your target hardware to decide whether a Polars/Rust-backed path is justified; do not compare results across different machines as if they were controlled benchmarks.
 
 ## Project structure
 
