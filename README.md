@@ -1,86 +1,134 @@
 # DataSense
 
-**An AI-powered data analyst that turns CSV and Excel files into visualizations, patterns and actionable insights.**
+**A local-first analytics workspace for preparing, investigating and explaining CSV and Excel data.**
 
-DataSense is a beginner-friendly data exploration app built with Python and Streamlit. The current MVP focuses on transparent, reproducible statistical analysis. It does **not** yet connect to a generative AI/LLM service; that is a planned extension.
+DataSense is a Python + Streamlit application designed to make exploratory analysis more productive. It combines data profiling, guided cleaning, feature engineering, anomaly screening, charting, local AI assistance and portable reports.
 
-## Features
+## What it can do
 
-- Upload CSV and Excel (`.xlsx`, `.xls`) datasets
-- Dataset profile: row/column counts, data types, unique values and missing values
-- Descriptive statistics for numeric columns
-- Data-quality checks for missing cells and duplicate rows
-- Potential numeric outlier screening using the IQR method
-- Interactive histogram, category bar chart, scatter plot and correlation heatmap
-- Search and preview data
-- Export filtered data as CSV and analysis as Markdown
+### Understand
+- Upload CSV, XLSX and XLS files.
+- Profile row/column counts, data types, non-null values, missingness and unique values.
+- Review descriptive statistics and automatic dataset findings.
+- Identify the strongest pairwise numeric correlations.
+
+### Prepare
+- Preview cleaning operations before applying them to a working copy.
+- Fill numeric missing values with median or mean.
+- Fill all missing cells with a chosen value, or drop rows with missing values.
+- Remove exact duplicate rows and completely empty columns.
+- Reset the working copy to the original upload.
+- Engineer numeric features using add, subtract, multiply, divide, percent change and log1p operations.
+- Export cleaned data without modifying the uploaded source.
+
+### Investigate and explore
+- Screen numeric fields for potential anomalies using IQR or z-scores.
+- Explore histograms, box plots, category rankings, scatter plots, time trends and correlation heatmaps.
+- Filter rows using text matching or numeric thresholds.
+- Export filtered records to CSV.
+
+### Ask your data (optional local AI)
+- Connect to a local Ollama service at localhost:11434.
+- Discover installed models and ask questions in natural language.
+- The connector accepts localhost endpoints only; it does not call a hosted AI provider.
+- A question sends column metadata, numeric summary statistics and up to eight sample rows to the local Ollama process. Review the data before using this feature, especially on shared computers.
+
+### Export and document
+- Export a Markdown analysis report.
+- Export a multi-sheet Excel workbook containing data, column profile, statistics, correlations, anomaly screening and notes.
+- Export the current cleaned working dataset as CSV.
+- Keep analysis notes during the active Streamlit session.
 
 ## Run locally
 
 Python 3.10 or newer is recommended.
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/vrv310309/DataSense.git
-cd DataSense
+    git clone https://github.com/vrv310309/DataSense.git
+    cd DataSense
+    python -m venv .venv
 
-# 2. Create and activate a virtual environment
-python -m venv .venv
+    # Windows PowerShell
+    .venv\Scripts\Activate.ps1
 
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
+    # Linux / macOS
+    source .venv/bin/activate
 
-# macOS / Linux
-source .venv/bin/activate
+    pip install -r requirements.txt
+    streamlit run app.py
 
-# 3. Install dependencies
-pip install -r requirements.txt
+Open the local URL printed by Streamlit (usually localhost:8501).
 
-# 4. Start the app
-streamlit run app.py
-```
+Use **Load sample dataset** in the sidebar to try the bundled sales.csv.
 
-Open the local URL printed by Streamlit (usually http://localhost:8501).
+## Enable the local AI analyst
 
-## Try the sample dataset
+1. Install Ollama from ollama.com.
+2. Start the Ollama service.
+3. Download a model, for example:
 
-Use **Load sample sales dataset** in the sidebar, or upload `sample_data/sales.csv`.
+    ollama pull qwen2.5:3b
+
+4. Open the **AI analyst** tab and select **Check local models**.
+5. Choose the model and ask a question.
+
+The AI feature is optional. All other profiling, cleaning, statistical analysis, charting and report generation work without Ollama. DataSense deliberately restricts the AI endpoint to localhost. When you ask a question, a small sample of the dataset is included in the request to your local Ollama process.
+
+## Tests
+
+Run the engine tests with:
+
+    pytest -q
+
+The analytics engine is separated from Streamlit UI code so core dataframe operations can be tested independently.
 
 ## Project structure
 
-```text
-DataSense/
-├── app.py
-├── requirements.txt
-├── README.md
-├── .gitignore
-└── sample_data/
+    DataSense/
+    ├── app.py
+    ├── datasense/
+    │   ├── __init__.py
+    │   ├── engine.py
+    │   └── ollama.py
+    ├── tests/
+    │   └── test_engine.py
+    ├── requirements.txt
+    ├── README.md
     └── sales.csv
-```
+
+## Technology decisions
+
+- **Python, pandas and NumPy:** suitable for the current dataframe workloads and ecosystem.
+- **Streamlit:** fast iteration for an interactive analytics MVP.
+- **Plotly:** interactive charts.
+- **Ollama:** optional local language-model inference.
+- **Pytest:** regression tests for pure analytics functions.
+
+### Why Rust is not in the hot path yet
+
+Rust is not being added as a branding exercise. Current work is dominated by dataframe operations already implemented efficiently in pandas/NumPy, and there is not yet benchmark evidence that a custom Rust extension would materially improve the user experience. The code is now modular, so a Rust/PyO3 or Polars-backed component can be introduced behind a stable Python interface if profiling identifies a genuinely expensive operation. A benchmark must demonstrate a meaningful win before adding the extra build and deployment burden.
 
 ## Privacy and data handling
 
-The app reads the uploaded file into the active Streamlit server session for analysis. This code does not intentionally write uploaded datasets into the repository or send them to an external AI provider. If you deploy the app, the hosting provider's infrastructure, logging, retention, and access policies also apply. Do not upload confidential or sensitive data to a deployment unless you have reviewed those policies.
+Uploaded data is processed by the Streamlit server hosting this app. The application does not intentionally write uploaded files into the repository or transmit data to a cloud AI provider. If the app is hosted remotely, the hosting environment's access, logging, retention and security policies apply. The optional AI feature sends a limited sample and metadata to the local Ollama process on the same computer. Do not upload confidential data to a deployment unless you have reviewed its hosting and access policies.
 
 ## Current limitations
 
-- Insights are statistical/rule-based, not generated by an LLM.
-- Outlier flags are indicative and require human review.
-- Large datasets may need performance optimization.
-- Excel files with unusual formatting or multiple complex sheets may need preprocessing.
+- Data cleaning and feature engineering are session-based; there is no persistent project database yet.
+- The AI analyst depends on the user's local Ollama installation and model.
+- AI responses can be wrong; validate important conclusions against the displayed statistics and source data.
+- Anomaly flags are screening indicators, not proof of erroneous records.
+- Time trend charts currently aggregate observations by day.
+- Very large datasets may require sampling, query pushdown or a columnar execution engine.
 
 ## Roadmap
 
-- Optional LLM-powered explanations with user-controlled provider configuration
-- More advanced anomaly detection and feature relationships
-- Customizable report exports (PDF/HTML)
-- Dataset comparison and reusable analysis sessions
-- Automated tests and deployment workflow
-
-## Contributing
-
-Issues and pull requests are welcome. For substantial changes, open an issue first to discuss the proposed approach.
+- PDF reports with publication-quality chart layouts.
+- Saved projects, reusable cleaning recipes and analysis history.
+- Guided data type conversion, date parsing and configurable missingness policies.
+- Forecasting, segmentation, statistical tests and richer anomaly diagnostics.
+- Optional Polars/Rust acceleration after benchmark-driven profiling.
+- Deployment hardening, authentication and multi-user workspaces.
 
 ## License
 
-This project is licensed under the MIT License. See `LICENSE`.
+See the repository license file if present.
