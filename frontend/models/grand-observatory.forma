@@ -1,19 +1,57 @@
 units("m")
-floor = cyl(6.25, 0.22, segs=96) | move(0, 0, 0.11) | mat("midnight basalt", color=(0.12, 0.15, 0.22), metallic=0.18, roughness=0.72)
-inlay_inner = torus(1.45, 0.018) | move(0, 0, 0.235) | mat("aged brass", color=(0.58, 0.47, 0.27), metallic=0.68, roughness=0.38)
-inlay_middle = torus(3.15, 0.022) | move(0, 0, 0.235) | mat("aged brass", color=(0.58, 0.47, 0.27), metallic=0.68, roughness=0.38)
-inlay_outer = torus(4.45, 0.018) | move(0, 0, 0.235) | mat("limestone", color=(0.58, 0.55, 0.47), roughness=0.82)
-wall_void = box(2.65, 2.2, 4.2) | move(0, -5.55, 2.0)
-wall = pipe(5.65, 5.38, 3.75) | move(0, 0, 2.0) | cut(wall_void) | mat("blue grey stone", color=(0.24, 0.29, 0.39), metallic=0.08, roughness=0.88)
-columns = cyl(0.135, 3.5, segs=24) | pattern_radial(16, r=4.98, axis=z) | move(0, 0, 2.0) | mat("warm limestone", color=(0.62, 0.57, 0.47), roughness=0.78)
-column_bases = cyl(0.235, 0.18, segs=24) | pattern_radial(16, r=4.98, axis=z) | move(0, 0, 0.31) | mat("warm limestone", color=(0.62, 0.57, 0.47), roughness=0.78)
-column_caps = cyl(0.22, 0.16, segs=24) | pattern_radial(16, r=4.98, axis=z) | move(0, 0, 3.83) | mat("aged brass", color=(0.58, 0.47, 0.27), metallic=0.62, roughness=0.4)
-dome = revolve([(0, 3.82), (5.38, 3.82), (5.38, 4.02), (4.92, 4.48), (4.22, 5.02), (3.35, 5.55), (2.35, 5.98), (1.15, 6.3), (0, 6.4)], segs=96) | mat("deep blue vaulted stone", color=(0.17, 0.22, 0.32), roughness=0.9)
-oculus = torus(1.02, 0.13) | move(0, 0, 6.38) | mat("antique brass", color=(0.68, 0.55, 0.31), metallic=0.72, roughness=0.32)
-oculus_inner = torus(0.76, 0.035) | move(0, 0, 6.39) | mat("pale limestone", color=(0.72, 0.68, 0.56), metallic=0.12, roughness=0.55)
-entrance_left = box(0.42, 0.62, 3.85) | move(-1.78, -5.45, 1.93) | mat("warm limestone", color=(0.62, 0.57, 0.47), roughness=0.78)
-entrance_right = box(0.42, 0.62, 3.85) | move(1.78, -5.45, 1.93) | mat("warm limestone", color=(0.62, 0.57, 0.47), roughness=0.78)
-entrance_lintel = box(4.0, 0.72, 0.38) | move(0, -5.45, 3.82) | mat("aged brass", color=(0.58, 0.47, 0.27), metallic=0.62, roughness=0.4)
-approach = box(3.55, 8.2, 0.09) | move(0, -8.0, 0.18) | mat("dark stone approach", color=(0.09, 0.12, 0.19), roughness=0.82)
-approach_edge_left = box(0.025, 7.8, 0.025) | move(-1.78, -8.0, 0.24) | mat("aged brass", color=(0.58, 0.47, 0.27), metallic=0.68, roughness=0.38)
-approach_edge_right = box(0.025, 7.8, 0.025) | move(1.78, -8.0, 0.24) | mat("aged brass", color=(0.58, 0.47, 0.27), metallic=0.68, roughness=0.38)
+# Grand Observatory — monumental two-tier civic rotunda, not a dome.
+# Open, flat annular roof with a large oculus; double-height colonnades,
+# deep gallery, monumental portico and a broad ceremonial stair.
+
+foundation = cyl(8.8, 0.72, segs=128) | move(0, 0, 0.36) | mat("charcoal granite plinth", color=(0.105, 0.13, 0.19), metallic=0.12, roughness=0.78)
+plinth_band = torus(8.42, 0.13) | move(0, 0, 0.82) | mat("antique bronze", color=(0.48, 0.38, 0.22), metallic=0.72, roughness=0.34)
+upper_plinth = cyl(8.15, 0.34, segs=128) | move(0, 0, 0.89) | mat("pale limestone", color=(0.61, 0.57, 0.49), roughness=0.82)
+main_floor = cyl(7.72, 0.22, segs=128) | move(0, 0, 1.17) | mat("midnight basalt floor", color=(0.13, 0.16, 0.23), metallic=0.18, roughness=0.68)
+floor_ring_1 = torus(2.0, 0.028) | move(0, 0, 1.30) | mat("brass floor inlay", color=(0.62, 0.49, 0.27), metallic=0.75, roughness=0.3)
+floor_ring_2 = torus(4.1, 0.024) | move(0, 0, 1.30) | mat("brass floor inlay", color=(0.62, 0.49, 0.27), metallic=0.75, roughness=0.3)
+floor_ring_3 = torus(6.2, 0.022) | move(0, 0, 1.30) | mat("limestone floor inlay", color=(0.56, 0.53, 0.46), roughness=0.7)
+
+# Tall enclosing drum, with a deliberately generous entrance opening.
+drum_cut = box(4.2, 3.0, 7.8) | move(0, -7.35, 5.35)
+drum = pipe(7.55, 7.28, 10.55) | move(0, 0, 6.72) | cut(drum_cut) | mat("blue grey monumental stone", color=(0.20, 0.25, 0.35), metallic=0.08, roughness=0.86)
+
+# Lower order: twenty-four monumental columns with proper bases and capitals.
+lower_shafts = cyl(0.29, 8.75, segs=32) | pattern_radial(24, r=6.72, axis=z) | move(0, 0, 5.80) | mat("warm honed limestone", color=(0.66, 0.61, 0.52), roughness=0.76)
+lower_bases = cyl(0.46, 0.30, segs=32) | pattern_radial(24, r=6.72, axis=z) | move(0, 0, 1.48) | mat("pale limestone", color=(0.72, 0.67, 0.57), roughness=0.7)
+lower_caps = cone(0.34, 0.52, 0.48) | pattern_radial(24, r=6.72, axis=z) | move(0, 0, 10.18) | mat("aged bronze capitals", color=(0.52, 0.42, 0.25), metallic=0.62, roughness=0.38)
+lower_entablature = pipe(7.42, 5.88, 0.72) | move(0, 0, 10.52) | mat("carved limestone entablature", color=(0.59, 0.55, 0.47), roughness=0.8)
+entablature_cornice = torus(7.34, 0.16) | move(0, 0, 10.94) | mat("antique bronze cornice", color=(0.52, 0.42, 0.25), metallic=0.66, roughness=0.36)
+
+# Upper gallery: a second full colonnade and a balustraded viewing level.
+gallery_floor = pipe(7.42, 5.15, 0.42) | move(0, 0, 11.18) | mat("gallery limestone", color=(0.59, 0.55, 0.47), roughness=0.82)
+balusters = cyl(0.075, 0.88, segs=16) | pattern_radial(56, r=7.03, axis=z) | move(0, 0, 11.82) | mat("carved stone balustrade", color=(0.67, 0.62, 0.53), roughness=0.78)
+balustrade_rail = torus(7.03, 0.12) | move(0, 0, 12.30) | mat("antique bronze rail", color=(0.48, 0.39, 0.24), metallic=0.68, roughness=0.35)
+upper_shafts = cyl(0.205, 3.05, segs=28) | pattern_radial(24, r=6.72, axis=z) | move(0, 0, 13.98) | mat("warm honed limestone", color=(0.66, 0.61, 0.52), roughness=0.76)
+upper_bases = cyl(0.34, 0.22, segs=28) | pattern_radial(24, r=6.72, axis=z) | move(0, 0, 12.48) | mat("pale limestone", color=(0.72, 0.67, 0.57), roughness=0.7)
+upper_caps = cone(0.24, 0.40, 0.34) | pattern_radial(24, r=6.72, axis=z) | move(0, 0, 15.62) | mat("aged bronze capitals", color=(0.52, 0.42, 0.25), metallic=0.62, roughness=0.38)
+upper_entablature = pipe(7.62, 5.92, 0.58) | move(0, 0, 16.02) | mat("carved limestone upper entablature", color=(0.59, 0.55, 0.47), roughness=0.8)
+
+# Flat coffered annular canopy. The centre stays open: no enclosing dome.
+roof_ring = pipe(8.0, 2.35, 0.62) | move(0, 0, 16.62) | mat("deep blue coffered canopy", color=(0.15, 0.19, 0.29), metallic=0.12, roughness=0.72)
+roof_outer_cornice = torus(7.88, 0.17) | move(0, 0, 16.96) | mat("bronze roof cornice", color=(0.52, 0.42, 0.25), metallic=0.68, roughness=0.34)
+roof_inner_ring = torus(2.42, 0.18) | move(0, 0, 16.96) | mat("oculus bronze ring", color=(0.66, 0.52, 0.29), metallic=0.78, roughness=0.28)
+oculus_inner_trim = torus(2.12, 0.045) | move(0, 0, 16.97) | mat("polished pale stone", color=(0.76, 0.70, 0.57), metallic=0.18, roughness=0.38)
+roof_ribs = box(0.16, 5.18, 0.18) | pattern_radial(24, r=4.92, axis=z) | move(0, 0, 16.70) | mat("coffer ribs, antique bronze", color=(0.48, 0.38, 0.22), metallic=0.72, roughness=0.34)
+inner_coffer_ring = torus(4.85, 0.075) | move(0, 0, 16.83) | mat("coffer detailing", color=(0.54, 0.44, 0.28), metallic=0.68, roughness=0.36)
+
+# Monumental entrance portico: two rows of six columns and a deep lintel.
+portico_front_shafts = cyl(0.255, 7.2, segs=32) | pattern_linear(6, step=(1.32, 0, 0)) | move(-3.30, -8.55, 5.02) | mat("portico limestone", color=(0.70, 0.65, 0.55), roughness=0.72)
+portico_rear_shafts = cyl(0.255, 7.2, segs=32) | pattern_linear(6, step=(1.32, 0, 0)) | move(-3.30, -6.15, 5.02) | mat("portico limestone", color=(0.70, 0.65, 0.55), roughness=0.72)
+portico_front_bases = cyl(0.39, 0.25, segs=32) | pattern_linear(6, step=(1.32, 0, 0)) | move(-3.30, -8.55, 1.43) | mat("pale limestone", color=(0.75, 0.69, 0.58), roughness=0.68)
+portico_rear_bases = cyl(0.39, 0.25, segs=32) | pattern_linear(6, step=(1.32, 0, 0)) | move(-3.30, -6.15, 1.43) | mat("pale limestone", color=(0.75, 0.69, 0.58), roughness=0.68)
+portico_front_caps = cone(0.30, 0.48, 0.42) | pattern_linear(6, step=(1.32, 0, 0)) | move(-3.30, -8.55, 8.78) | mat("bronze capitals", color=(0.52, 0.42, 0.25), metallic=0.62, roughness=0.38)
+portico_rear_caps = cone(0.30, 0.48, 0.42) | pattern_linear(6, step=(1.32, 0, 0)) | move(-3.30, -6.15, 8.78) | mat("bronze capitals", color=(0.52, 0.42, 0.25), metallic=0.62, roughness=0.38)
+portico_lintel = box(8.3, 3.7, 0.72) | move(0, -7.35, 9.12) | mat("monumental entrance lintel", color=(0.62, 0.57, 0.48), roughness=0.78)
+portico_crown = box(8.55, 3.9, 0.22) | move(0, -7.35, 9.58) | mat("bronze portico crown", color=(0.50, 0.40, 0.24), metallic=0.62, roughness=0.38)
+portico_ceiling = box(7.55, 2.95, 0.20) | move(0, -7.35, 9.72) | mat("dark coffered portico ceiling", color=(0.13, 0.17, 0.26), roughness=0.72)
+
+# Broad ceremonial stair, rising toward the entrance.
+stair_approach = box(6.9, 7.9, 0.32) | move(0, -11.25, 0.28) | mat("granite approach terrace", color=(0.12, 0.15, 0.22), roughness=0.78)
+stair_treads = box(5.8, 0.92, 0.28) | pattern_linear(10, step=(0, 0.72, 0.13)) | move(0, -12.0, 0.52) | mat("limestone ceremonial stair", color=(0.65, 0.60, 0.51), roughness=0.82)
+stair_side_left = box(0.34, 7.6, 0.95) | move(-3.18, -8.95, 0.86) | mat("stair cheek, dark stone", color=(0.20, 0.24, 0.33), roughness=0.78)
+stair_side_right = box(0.34, 7.6, 0.95) | move(3.18, -8.95, 0.86) | mat("stair cheek, dark stone", color=(0.20, 0.24, 0.33), roughness=0.78)
