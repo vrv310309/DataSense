@@ -39,6 +39,22 @@ DataSense is a Python + Streamlit application designed to make exploratory analy
 - Export the current cleaned working dataset as CSV.
 - Keep analysis notes during the active Streamlit session.
 
+## New web experience (in development)
+
+A separate React + Vite frontend is being developed alongside the stable Streamlit application. It introduces the new DataSense visual direction and a browser-local CSV/Excel upload preview. It is currently a frontend prototype: the full analysis, cleaning, charting and local Ollama workflows are not connected to this web interface yet.
+
+Run it on Linux:
+
+    cd frontend
+    npm install
+    npm run dev
+
+Open http://localhost:5173. The original Streamlit application remains available from the repository root:
+
+    streamlit run app.py
+
+The web frontend reads CSV, XLSX and XLS files in the browser. Excel preview currently uses the first worksheet. The existing Python analytics engine remains the source of truth for the next integration stage.
+
 ## Run locally
 
 Python 3.10 or newer is recommended.
