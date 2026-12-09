@@ -29,8 +29,8 @@ function ObservatoryScene() {
     scene.background = new THREE.Color("#0b1020");
     scene.fog = new THREE.Fog("#0b1020", 13, 30);
     const camera = new THREE.PerspectiveCamera(38, 1, .1, 90);
-    camera.position.set(0, 4.3, 14.2);
-    camera.lookAt(0, 2.85, 0);
+    camera.position.set(0, 8.8, 27.5);
+    camera.lookAt(0, 7.8, 0);
     const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false, powerPreference:"low-power" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -39,14 +39,14 @@ function ObservatoryScene() {
     host.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0xe5dfd0, 0x11192d, 1.35));
-    const key = new THREE.DirectionalLight(0xe7d3a4, 3.0);
-    key.position.set(-4, 10, 6);
+    const key = new THREE.DirectionalLight(0xe7d3a4, 4.2);
+    key.position.set(-7, 19, 11);
     scene.add(key);
     const fill = new THREE.PointLight(0x7185ad, 16, 24, 2);
-    fill.position.set(4, 5, -4);
+    fill.position.set(8, 10, -8);
     scene.add(fill);
-    const oculusLight = new THREE.PointLight(0xd9c18d, 28, 18, 2);
-    oculusLight.position.set(0, 7.8, 0);
+    const oculusLight = new THREE.PointLight(0xd9c18d, 34, 24, 2);
+    oculusLight.position.set(0, 17.2, 0);
     scene.add(oculusLight);
 
     let loaded = false;
@@ -70,11 +70,11 @@ function ObservatoryScene() {
 
     let frame=0, pointer=0, target=0;
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.fov=w<620?44:38;camera.position.z=w<620?16:14.2;camera.updateProjectionMatrix();renderer.setSize(w,h);};
+    const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.fov=w<620?44:38;camera.position.z=w<620?32:27.5;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const onPointer=e=>{const rect=host.getBoundingClientRect();pointer=((e.clientX-rect.left)/Math.max(rect.width,1)-.5)*.12;};
     host.addEventListener("pointermove",onPointer);window.addEventListener("resize",resize);
     const observer=new ResizeObserver(resize);observer.observe(host);
-    const animate=()=>{frame=requestAnimationFrame(animate);if(!reduced){target+=(pointer-target)*.025;scene.rotation.y=target+Math.sin(performance.now()*.00012)*.009;if(loaded)oculusLight.intensity=28+Math.sin(performance.now()*.0005)*1.5;}renderer.render(scene,camera);};
+    const animate=()=>{frame=requestAnimationFrame(animate);if(!reduced){target+=(pointer-target)*.025;scene.rotation.y=target+Math.sin(performance.now()*.00012)*.009;if(loaded)oculusLight.intensity=34+Math.sin(performance.now()*.0005)*1.8;}renderer.render(scene,camera);};
     resize();animate();
     return ()=>{cancelAnimationFrame(frame);observer.disconnect();host.removeEventListener("pointermove",onPointer);window.removeEventListener("resize",resize);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});renderer.dispose();renderer.domElement.remove();};
   },[]);
