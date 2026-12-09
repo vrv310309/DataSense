@@ -1,318 +1,161 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
-import {
-  ArrowDown, ArrowRight, ArrowUpRight, Check, ChevronDown, CircleHelp,
-  Database, FileSpreadsheet, FileUp, Layers3, Menu, Sparkles, Table2,
-  UploadCloud, X,
-} from "lucide-react";
+import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Check, Database, Download, FileSpreadsheet, FileUp, Layers3, Menu, Search, Sparkles, Table2, UploadCloud, X, RotateCcw } from "lucide-react";
 
 const sampleRows = [
-  { date: "2026-01-03", region: "West", product: "Studio", revenue: 18400, units: 42, satisfaction: 4.6 },
-  { date: "2026-01-04", region: "North", product: "Core", revenue: 12600, units: 31, satisfaction: 4.2 },
-  { date: "2026-01-05", region: "South", product: "Studio", revenue: 22100, units: 53, satisfaction: 4.8 },
-  { date: "2026-01-06", region: "East", product: "Field", revenue: 9800, units: 28, satisfaction: 4.1 },
-  { date: "2026-01-07", region: "West", product: "Core", revenue: 15700, units: 39, satisfaction: 4.4 },
-  { date: "2026-01-08", region: "North", product: "Field", revenue: 11300, units: 27, satisfaction: 4.0 },
-  { date: "2026-01-09", region: "South", product: "Core", revenue: 19400, units: 46, satisfaction: 4.7 },
-  { date: "2026-01-10", region: "East", product: "Studio", revenue: 24800, units: 58, satisfaction: 4.9 },
-  { date: "2026-01-11", region: "West", product: "Field", revenue: 10900, units: 29, satisfaction: 4.3 },
-  { date: "2026-01-12", region: "North", product: "Studio", revenue: 21300, units: 51, satisfaction: 4.7 },
-  { date: "2026-01-13", region: "South", product: "Field", revenue: 13200, units: 34, satisfaction: 4.2 },
-  { date: "2026-01-14", region: "East", product: "Core", revenue: 17600, units: 43, satisfaction: 4.5 },
+  { date:"2026-01-03", region:"West", product:"Studio", revenue:18400, units:42, satisfaction:4.6 },
+  { date:"2026-01-04", region:"North", product:"Core", revenue:12600, units:31, satisfaction:4.2 },
+  { date:"2026-01-05", region:"South", product:"Studio", revenue:22100, units:53, satisfaction:4.8 },
+  { date:"2026-01-06", region:"East", product:"Field", revenue:9800, units:28, satisfaction:4.1 },
+  { date:"2026-01-07", region:"West", product:"Core", revenue:15700, units:39, satisfaction:4.4 },
+  { date:"2026-01-08", region:"North", product:"Field", revenue:11300, units:27, satisfaction:4.0 },
+  { date:"2026-01-09", region:"South", product:"Core", revenue:19400, units:46, satisfaction:4.7 },
+  { date:"2026-01-10", region:"East", product:"Studio", revenue:24800, units:58, satisfaction:4.9 },
+  { date:"2026-01-11", region:"West", product:"Field", revenue:10900, units:29, satisfaction:4.3 },
+  { date:"2026-01-12", region:"North", product:"Studio", revenue:21300, units:51, satisfaction:4.7 },
+  { date:"2026-01-13", region:"South", product:"Field", revenue:13200, units:34, satisfaction:4.2 },
+  { date:"2026-01-14", region:"East", product:"Core", revenue:17600, units:43, satisfaction:4.5 },
 ];
 
-function Monument() {
-  const mountRef = useRef(null);
-
+function ObservatoryScene() {
+  const hostRef = useRef(null);
   useEffect(() => {
-    const host = mountRef.current;
-    if (!host) return undefined;
+    const host = hostRef.current;
+    if (!host) return;
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    camera.position.set(0, 0.15, 8.8);
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
-    renderer.setSize(host.clientWidth, host.clientHeight);
+    scene.background = new THREE.Color("#0b1020");
+    scene.fog = new THREE.Fog("#0b1020", 13, 30);
+    const camera = new THREE.PerspectiveCamera(38, 1, .1, 90);
+    camera.position.set(0, 8.8, 27.5);
+    camera.lookAt(0, 7.8, 0);
+    const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false, powerPreference:"low-power" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.08;
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xfaf5e9, 0x8a9c91, 2.1));
-    const key = new THREE.DirectionalLight(0xfff4dc, 3.2);
-    key.position.set(-4, 6, 6);
+    scene.add(new THREE.HemisphereLight(0xe5dfd0, 0x11192d, 1.35));
+    const key = new THREE.DirectionalLight(0xe7d3a4, 4.2);
+    key.position.set(-7, 19, 11);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x789d9a, 2.2);
-    rim.position.set(5, 1, -4);
-    scene.add(rim);
+    const fill = new THREE.PointLight(0x7185ad, 16, 24, 2);
+    fill.position.set(8, 10, -8);
+    scene.add(fill);
+    const oculusLight = new THREE.PointLight(0xd9c18d, 34, 24, 2);
+    oculusLight.position.set(0, 17.2, 0);
+    scene.add(oculusLight);
 
-    const stone = new THREE.MeshPhysicalMaterial({
-      color: 0xc5b69d, roughness: 0.34, metalness: 0.12,
-      clearcoat: 0.32, clearcoatRoughness: 0.4,
-    });
-    const inner = new THREE.MeshStandardMaterial({ color: 0x58746f, roughness: 0.28, metalness: 0.22 });
-    const monument = new THREE.Group();
-    const archShape = new THREE.Shape();
-    archShape.moveTo(-1.55, -1.85);
-    archShape.lineTo(-1.55, 0.25);
-    archShape.bezierCurveTo(-1.55, 1.42, -0.78, 2.05, 0, 2.05);
-    archShape.bezierCurveTo(0.78, 2.05, 1.55, 1.42, 1.55, 0.25);
-    archShape.lineTo(1.55, -1.85);
-    archShape.lineTo(-1.55, -1.85);
-    const opening = new THREE.Path();
-    opening.moveTo(-0.88, -1.85);
-    opening.lineTo(-0.88, 0.22);
-    opening.bezierCurveTo(-0.88, 0.95, -0.42, 1.32, 0, 1.32);
-    opening.bezierCurveTo(0.42, 1.32, 0.88, 0.95, 0.88, 0.22);
-    opening.lineTo(0.88, -1.85);
-    opening.lineTo(-0.88, -1.85);
-    archShape.holes.push(opening);
-    const arch = new THREE.Mesh(new THREE.ExtrudeGeometry(archShape, { depth: 0.5, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.09, bevelThickness: 0.09, curveSegments: 32 }), stone);
-    arch.position.z = -0.25;
-    monument.add(arch);
-
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.32, 0.18, 96), inner);
-    plinth.position.y = -1.98;
-    monument.add(plinth);
-    const trim = new THREE.Mesh(new THREE.TorusGeometry(1.93, 0.035, 12, 100), new THREE.MeshStandardMaterial({ color: 0xe3d5bb, metalness: 0.38, roughness: 0.28 }));
-    trim.rotation.x = Math.PI / 2;
-    trim.position.y = -1.86;
-    monument.add(trim);
-    const orbit = new THREE.Mesh(new THREE.TorusGeometry(2.48, 0.012, 8, 120), new THREE.MeshBasicMaterial({ color: 0x6d8d83, transparent: true, opacity: 0.7 }));
-    orbit.rotation.x = Math.PI / 2.35;
-    orbit.rotation.z = -0.24;
-    orbit.position.y = -0.15;
-    monument.add(orbit);
-    scene.add(monument);
-
-    const dotGeometry = new THREE.BufferGeometry();
-    const positions = [];
-    for (let i = 0; i < 72; i += 1) {
-      const angle = (i / 72) * Math.PI * 2;
-      const radius = 2.6 + Math.sin(i * 2.4) * 0.34;
-      positions.push(Math.cos(angle) * radius, (Math.sin(i * 1.7) * 0.95), Math.sin(angle) * radius * 0.42);
-    }
-    dotGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    const dots = new THREE.Points(dotGeometry, new THREE.PointsMaterial({ color: 0x78978b, size: 0.035, transparent: true, opacity: 0.8 }));
-    scene.add(dots);
-
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(3.2, 96), new THREE.MeshBasicMaterial({ color: 0xc9d0c3, transparent: true, opacity: 0.16 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -2.1;
-    scene.add(floor);
-
-    let frame = 0;
-    let pointerX = 0;
-    let pointerY = 0;
-    let targetX = 0;
-    let targetY = 0;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const onPointer = (event) => {
-      const rect = host.getBoundingClientRect();
-      pointerX = ((event.clientX - rect.left) / rect.width - 0.5) * 0.5;
-      pointerY = ((event.clientY - rect.top) / rect.height - 0.5) * 0.25;
-    };
-    const resize = () => {
-      const width = Math.max(host.clientWidth, 1);
-      const height = Math.max(host.clientHeight, 1);
-      camera.aspect = width / height;
-      camera.position.z = width < 560 ? 10.2 : 8.8;
-      camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
-    };
-    host.addEventListener("pointermove", onPointer);
-    window.addEventListener("resize", resize);
-    const observer = new ResizeObserver(resize);
-    observer.observe(host);
-    const animate = () => {
-      frame = requestAnimationFrame(animate);
-      targetX += (pointerX - targetX) * 0.025;
-      targetY += (pointerY - targetY) * 0.025;
-      if (!reduced) {
-        monument.rotation.y = Math.sin(performance.now() * 0.00022) * 0.09 + targetX;
-        monument.rotation.x = targetY * 0.35;
-        orbit.rotation.z += 0.0007;
-        dots.rotation.y -= 0.00035;
-      }
-      renderer.render(scene, camera);
-    };
-    resize();
-    animate();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      host.removeEventListener("pointermove", onPointer);
-      window.removeEventListener("resize", resize);
-      scene.traverse((object) => {
-        if (object.geometry) object.geometry.dispose();
+    let loaded = false;
+    const loader = new GLTFLoader();
+    loader.load("/models/grand-observatory.glb", (gltf) => {
+      gltf.scene.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
         if (object.material) {
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((material) => material.dispose());
+          object.material.envMapIntensity = 0.7;
+          object.material.needsUpdate = true;
         }
       });
-      renderer.dispose();
-      renderer.domElement.remove();
-    };
-  }, []);
+      scene.add(gltf.scene);
+      loaded = true;
+      host.dataset.modelState = "ready";
+    }, undefined, () => {
+      host.dataset.modelState = "unavailable";
+    });
 
-  return <div className="monument-canvas" ref={mountRef} aria-label="Animated sculptural DataSense monument" role="img" />;
+    let frame=0, pointer=0, target=0;
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.fov=w<620?44:38;camera.position.z=w<620?32:27.5;camera.updateProjectionMatrix();renderer.setSize(w,h);};
+    const onPointer=e=>{const rect=host.getBoundingClientRect();pointer=((e.clientX-rect.left)/Math.max(rect.width,1)-.5)*.12;};
+    host.addEventListener("pointermove",onPointer);window.addEventListener("resize",resize);
+    const observer=new ResizeObserver(resize);observer.observe(host);
+    const animate=()=>{frame=requestAnimationFrame(animate);if(!reduced){target+=(pointer-target)*.025;scene.rotation.y=target+Math.sin(performance.now()*.00012)*.009;if(loaded)oculusLight.intensity=34+Math.sin(performance.now()*.0005)*1.8;}renderer.render(scene,camera);};
+    resize();animate();
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();host.removeEventListener("pointermove",onPointer);window.removeEventListener("resize",resize);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});renderer.dispose();renderer.domElement.remove();};
+  },[]);
+  return <div className="observatory-canvas" ref={hostRef} role="img" aria-label="Forma-generated 3D observatory interior with circular rotunda, radial columns, oculus and monumental entrance" />;
 }
 
 function parseFile(file) {
-  const extension = file.name.split(".").pop().toLowerCase();
-  if (extension === "csv") {
-    return new Promise((resolve, reject) => Papa.parse(file, {
-      header: true, dynamicTyping: true, skipEmptyLines: true,
-      complete: (result) => result.errors.length ? reject(new Error(result.errors[0].message)) : resolve(result.data),
-      error: reject,
-    }));
-  }
-  if (["xlsx", "xls"].includes(extension)) {
-    return file.arrayBuffer().then((buffer) => {
-      const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      return XLSX.utils.sheet_to_json(firstSheet, { defval: null, raw: false });
-    });
-  }
+  const ext=file.name.split(".").pop().toLowerCase();
+  if(ext==="csv") return new Promise((resolve,reject)=>Papa.parse(file,{header:true,dynamicTyping:true,skipEmptyLines:true,complete:r=>r.errors.length?reject(new Error(r.errors[0].message)):resolve(r.data),error:reject}));
+  if(ext==="xlsx"||ext==="xls") return file.arrayBuffer().then(buffer=>{const wb=XLSX.read(buffer,{type:"array",cellDates:true});const sheet=wb.Sheets[wb.SheetNames[0]];return sheet?XLSX.utils.sheet_to_json(sheet,{defval:null,raw:false}):[];});
   return Promise.reject(new Error("Choose a CSV, XLSX or XLS file."));
 }
+const fmt=n=>new Intl.NumberFormat("en-IN",{maximumFractionDigits:2}).format(n);
 
-function App() {
-  const [dataset, setDataset] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const inputRef = useRef(null);
+export default function App(){
+  const [dataset,setDataset]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[query,setQuery]=useState(""),[view,setView]=useState("overview");
+  const inputRef=useRef(null);
+  const loadSample=useCallback(()=>{setDataset({name:"retail-performance-sample.csv",rows:sampleRows});setError("");setQuery("");setView("overview");requestAnimationFrame(()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"}));},[]);
+  const handleFile=useCallback(async file=>{if(!file)return;setBusy(true);setError("");try{const rows=await parseFile(file);if(!rows.length)throw new Error("This file contains no data rows.");setDataset({name:file.name,rows});setQuery("");setView("overview");requestAnimationFrame(()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"}));}catch(e){setError(e.message||"We couldn't read this file.");}finally{setBusy(false);}},[]);
+  const columns=useMemo(()=>dataset?.rows?.length?Object.keys(dataset.rows[0]):[],[dataset]);
+  const metrics=useMemo(()=>{if(!dataset)return null;const rows=dataset.rows;const missing=rows.reduce((t,r)=>t+columns.filter(c=>r[c]===null||r[c]===undefined||r[c]==="").length,0);const numeric=columns.filter(c=>rows.some(r=>typeof r[c]==="number"&&Number.isFinite(r[c]))).length;const categorical=columns.filter(c=>rows.some(r=>typeof r[c]==="string")).length;const duplicates=rows.length-new Set(rows.map(r=>JSON.stringify(r))).size;return{missing,numeric,categorical,duplicates,completeness:rows.length&&columns.length?Math.round((1-missing/(rows.length*columns.length))*100):0};},[dataset,columns]);
+  const filtered=useMemo(()=>{if(!dataset)return[];const q=query.trim().toLowerCase();return q?dataset.rows.filter(r=>columns.some(c=>String(r[c]??"").toLowerCase().includes(q))):dataset.rows;},[dataset,columns,query]);
+  const profile=useMemo(()=>!dataset?[]:columns.slice(0,12).map(c=>{const vals=dataset.rows.map(r=>r[c]).filter(v=>v!==null&&v!==undefined&&v!=="");const nums=vals.filter(v=>typeof v==="number"&&Number.isFinite(v));const unique=new Set(vals.map(String)).size;return{column:c,type:nums.length===vals.length?"Numeric":vals.some(v=>typeof v==="string"&&!Number.isNaN(Date.parse(v)))?"Date / text":"Category / text",filled:vals.length,unique,min:nums.length?Math.min(...nums):null,max:nums.length?Math.max(...nums):null};}),[dataset,columns]);
+  const trend=useMemo(()=>{if(!dataset)return null;const col=columns.find(c=>dataset.rows.some(r=>typeof r[c]==="number"&&Number.isFinite(r[c])));if(!col)return null;const vals=dataset.rows.slice(0,16).map(r=>Number(r[col])||0),max=Math.max(...vals,1);return{col,vals,max,points:vals.map((v,i)=>(i*240/Math.max(vals.length-1,1))+","+(74-v/max*60)).join(" ")};},[dataset,columns]);
+  const exportCsv=()=>{const csv=Papa.unparse(filtered);const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=dataset.name.replace(/\.[^.]+$/,"")+"-filtered.csv";a.click();URL.revokeObjectURL(url);};
+  const reset=()=>{setDataset(null);setError("");setQuery("");if(inputRef.current)inputRef.current.value="";};
+  const drop=e=>{e.preventDefault();handleFile(e.dataTransfer.files?.[0]);};
 
-  const loadSample = useCallback(() => {
-    setDataset({ name: "retail-performance-sample.csv", rows: sampleRows });
-    setError("");
-    document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
-
-  const handleFile = useCallback(async (file) => {
-    if (!file) return;
-    setBusy(true);
-    setError("");
-    try {
-      const rows = await parseFile(file);
-      if (!rows.length) throw new Error("This file contains no data rows.");
-      setDataset({ name: file.name, rows });
-      setTimeout(() => document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-    } catch (exception) {
-      setError(exception.message || "We couldn't read this file.");
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
-  const columns = useMemo(() => dataset?.rows?.length ? Object.keys(dataset.rows[0]) : [], [dataset]);
-  const metrics = useMemo(() => {
-    if (!dataset) return null;
-    const rows = dataset.rows;
-    const numericColumns = columns.filter((column) => rows.some((row) => typeof row[column] === "number" && Number.isFinite(row[column])));
-    const missing = rows.reduce((total, row) => total + columns.filter((column) => row[column] === null || row[column] === undefined || row[column] === "").length, 0);
-    const duplicates = rows.length - new Set(rows.map((row) => JSON.stringify(row))).size;
-    return { numeric: numericColumns.length, missing, duplicates };
-  }, [dataset, columns]);
-
-  const onDrop = (event) => {
-    event.preventDefault();
-    handleFile(event.dataTransfer.files?.[0]);
-  };
-
-  return (
-    <div className="site-shell">
-      <header className="topbar">
-        <a className="wordmark" href="#top" aria-label="DataSense home"><span className="brand-symbol">d<span>·</span></span><span>datasense</span></a>
-        <nav className="desktop-nav" aria-label="Main navigation">
-          <a href="#approach">Approach</a><a href="#workspace">Workspace</a><a href="#capabilities">Capabilities</a>
-        </nav>
-        <div className="topbar-actions"><span className="local-status"><i /> Local-first workspace</span><a className="pill pill-dark pill-small" href="#workspace">Open workspace <ArrowUpRight size={15} /></a></div>
-      </header>
-
-      <main id="top">
-        <section className="hero-section">
+  return <div className="site-shell">
+    <header className="topbar">
+      <a className="wordmark" href="#top" aria-label="DataSense home"><span className="brand-mark"><i/><b/></span><span className="wordmark-type">data<span>sense</span><small>THE DATA OBSERVATORY</small></span></a>
+      <nav className="desktop-nav"><a href="#experience">Experience</a><a href="#workspace">Workspace</a><a href="#chapters">The method</a></nav>
+      <div className="topbar-actions"><span className="privacy-note"><i/> LOCAL-FIRST PREVIEW</span><a className="capsule capsule-ink capsule-small" href="#workspace">Open workspace <ArrowUpRight size={14}/></a></div>
+      <button className="mobile-menu" aria-label="Jump to workspace" onClick={()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"})}><Menu size={19}/></button>
+    </header>
+    <main id="top">
+      <section className="hero-section" id="experience">
+        <div className="hero-grid">
           <div className="hero-copy">
-            <div className="eyebrow"><span className="eyebrow-line" /> A clearer way to work with data <span className="eyebrow-index">01 — 03</span></div>
-            <h1>Find the signal<br />inside <em>your data.</em></h1>
-            <p className="hero-lede">A thoughtful workspace to prepare, explore and understand your data — with the clarity of a good analyst and the speed of a good tool.</p>
-            <div className="hero-actions">
-              <a className="pill pill-dark" href="#workspace">Explore your data <ArrowRight size={16} /></a>
-              <button className="pill pill-outline" onClick={loadSample}>Try a sample <span className="pill-arrow">↗</span></button>
-            </div>
-            <div className="hero-footnote"><span className="tiny-mark">✳</span> Your files stay in this browser in this preview. No account required.</div>
+            <div className="eyebrow"><span className="eyebrow-rule"/> A PLACE FOR CLEARER THINKING <span className="eyebrow-number">01 / 04</span></div>
+            <h1>Look closer.<br/><em>Find what matters.</em></h1>
+            <p className="hero-lede">A considered space to prepare, explore and understand your data. Start with the evidence. Follow the signal. Leave with a clearer view.</p>
+            <div className="hero-actions"><a className="capsule capsule-gold" href="#workspace">Enter the observatory <ArrowUpRight size={16}/></a><button className="capsule capsule-glass" onClick={loadSample}>Explore a sample <ArrowDownRight size={15}/></button></div>
+            <div className="hero-assurance"><span><Check size={12}/></span> YOUR FILE STAYS IN THIS BROWSER <i/> NO CLOUD UPLOAD IN THIS PREVIEW</div>
           </div>
-          <div className="hero-art">
-            <div className="art-caption art-caption-top"><span>FIG. 01</span><span>STRUCTURE / SIGNAL</span></div>
-            <Monument />
-            <div className="art-stamp"><span>DS</span><small>DATA<br />IN FORM</small></div>
-            <div className="art-caption art-caption-bottom"><span>AN EXPLORATION IN CLARITY</span><span>2026</span></div>
+          <div className="hero-visual">
+            <div className="visual-topline"><span>FIG. 01 — THE GRAND OBSERVATORY</span><span>DATA / IN PERSPECTIVE</span></div>
+            <ObservatoryScene/>
+            <div className="scene-coordinate">23° 01' N <b>·</b> 72° 34' E</div>
+            <div className="scene-caption"><span>THE ROTUNDA</span><span>01 — 04</span></div>
+            <div className="scene-index"><strong>DS</strong><small>OBSERVE<br/>WITH INTENT</small></div>
           </div>
-          <div className="hero-scroll"><span>SCROLL TO EXPLORE</span><ArrowDown size={14} /></div>
-        </section>
-
-        <section className="principle-strip" id="approach">
-          <div className="strip-label">THE DATASENSE APPROACH</div>
-          <p>Less time wrestling with spreadsheets.<br /><em>More time understanding what matters.</em></p>
-          <div className="strip-note">OBSERVE <span>·</span> INTERPRET <span>·</span> REFINE <span>·</span> SHARE</div>
-        </section>
-
-        <section className="workspace-section" id="workspace">
-          <div className="section-heading">
-            <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR WORKSPACE / 01</div><h2>Bring your data<br /><em>into focus.</em></h2></div>
-            <p>Start with a file or explore the sample dataset. This first workspace preview reads CSV and Excel files locally, then gives you an immediate look at the shape and quality of your data.</p>
+        </div>
+        <div className="hero-bottomline"><span>AN EXHIBITION OF EVIDENCE, PATTERN & PERSPECTIVE</span><a href="#workspace">SCROLL TO EXPLORE <ArrowDownRight size={13}/></a><span>EST. MMXXVI</span></div>
+      </section>
+      <section className="method-strip">
+        <div className="strip-heading"><span>THE OBSERVATORY METHOD</span><span>01 — 03</span></div>
+        <div className="method-steps">
+          <article><span>01</span><div><h2>Observe</h2><p>Begin with the shape of the evidence.</p></div><Search size={19}/></article>
+          <article><span>02</span><div><h2>Interpret</h2><p>Look for relationships, gaps and context.</p></div><Activity size={19}/></article>
+          <article><span>03</span><div><h2>Understand</h2><p>Turn what you find into a clearer next step.</p></div><Sparkles size={19}/></article>
+        </div>
+      </section>
+      <section className="workspace-section" id="workspace">
+        <div className="workspace-heading"><div><div className="eyebrow light-eyebrow"><span className="eyebrow-rule"/> THE WORKING OBSERVATORY / 01</div><h2>Bring the evidence<br/><em>into focus.</em></h2></div><p>Open a CSV or Excel file, or use the sample to explore the current browser-based preview. Your original file remains untouched.</p></div>
+        {!dataset?<div className="upload-layout">
+          <div className="upload-intro"><span className="upload-index">01 / BEGIN WITH A DATASET</span><h3>Every good discovery<br/>starts with a closer look.</h3><p>Choose a local file. DataSense will read its rows in this browser and surface an initial profile.</p><div className="supported-formats"><span>CSV</span><span>XLSX</span><span>XLS</span><span>LOCAL PROCESSING</span></div></div>
+          <div className="upload-card" onDragOver={e=>e.preventDefault()} onDrop={drop}>
+            <div className="upload-card-top"><span>DATA INTAKE / 001</span><span><i/> READY</span></div><div className="upload-emblem"><UploadCloud size={26} strokeWidth={1.35}/></div><h3>{busy?"Reading your file…":"Place your dataset here."}</h3><p>Drag and drop, or choose a file from your device.</p><button className="capsule capsule-ink" onClick={()=>inputRef.current?.click()} disabled={busy}>{busy?"Reading file…":"Choose a file"} <FileUp size={15}/></button><div className="upload-or"><span/> OR <span/></div><button className="sample-link" onClick={loadSample}>Explore the sample dataset <ArrowUpRight size={14}/></button><input ref={inputRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={e=>handleFile(e.target.files?.[0])}/>{error&&<div className="error-message" role="alert">{error}</div>}<div className="upload-card-foot"><span>PRIVATE BY DESIGN</span><span>NO CLOUD UPLOAD</span></div>
           </div>
-
-          {!dataset ? (
-            <div className="upload-panel" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
-              <div className="upload-icon"><UploadCloud size={24} strokeWidth={1.4} /></div>
-              <div className="upload-title">Drop a dataset here</div>
-              <p>CSV, XLSX or XLS · up to your browser's available memory</p>
-              <div className="upload-actions">
-                <button className="pill pill-dark" onClick={() => inputRef.current?.click()} disabled={busy}>{busy ? "Reading file…" : "Choose a file"} <FileUp size={16} /></button>
-                <span>or</span>
-                <button className="text-action" onClick={loadSample}>Explore sample dataset <ArrowUpRight size={14} /></button>
-              </div>
-              <input ref={inputRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={(event) => handleFile(event.target.files?.[0])} />
-              {error && <div className="error-message" role="alert">{error}</div>}
-            </div>
-          ) : (
-            <div className="dataset-panel">
-              <div className="dataset-toolbar">
-                <div className="dataset-name"><span className="file-icon"><FileSpreadsheet size={17} /></span><div><strong>{dataset.name}</strong><small>Loaded locally · first worksheet for Excel files</small></div></div>
-                <button className="pill pill-outline pill-small" onClick={() => { setDataset(null); setError(""); if (inputRef.current) inputRef.current.value = ""; }}><X size={14} /> Close dataset</button>
-              </div>
-              <div className="metric-grid">
-                <div className="metric-card"><span>RECORDS</span><strong>{dataset.rows.length.toLocaleString()}</strong><small>Rows in this dataset</small></div>
-                <div className="metric-card"><span>FIELDS</span><strong>{columns.length.toLocaleString()}</strong><small>{metrics.numeric} numeric fields detected</small></div>
-                <div className="metric-card"><span>MISSING VALUES</span><strong>{metrics.missing.toLocaleString()}</strong><small>Empty cells across all fields</small></div>
-                <div className="metric-card"><span>DUPLICATE ROWS</span><strong>{metrics.duplicates.toLocaleString()}</strong><small>Exact duplicate records</small></div>
-              </div>
-              <div className="preview-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> DATA PREVIEW</span><h3>A first look at the records.</h3></div><span className="preview-count">SHOWING {Math.min(8, dataset.rows.length)} OF {dataset.rows.length}</span></div>
-              <div className="table-wrap"><table><thead><tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{dataset.rows.slice(0, 8).map((row, index) => <tr key={index}>{columns.map((column) => <td key={column}>{row[column] === null || row[column] === undefined ? <span className="null-value">—</span> : String(row[column])}</td>)}</tr>)}</tbody></table></div>
-              <div className="preview-foot"><span><Check size={14} /> File parsed successfully in your browser</span><button className="text-action" onClick={() => inputRef.current?.click()}>Load another file <ArrowUpRight size={14} /></button></div>
-              <input ref={inputRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={(event) => handleFile(event.target.files?.[0])} />
-              {error && <div className="error-message" role="alert">{error}</div>}
-            </div>
-          )}
-        </section>
-
-        <section className="capabilities-section" id="capabilities">
-          <div className="capabilities-intro"><div className="eyebrow"><span className="eyebrow-line" /> WHAT COMES NEXT</div><h2>From raw rows<br />to <em>real insight.</em></h2><p>The workspace is being built around a simple promise: every step should help you ask a better question of your data.</p></div>
-          <div className="capability-list">
-            <article><span className="cap-number">01</span><div><h3>Understand the shape</h3><p>Column profiles, data types, missingness and automatic quality signals.</p></div><Database size={21} /></article>
-            <article><span className="cap-number">02</span><div><h3>Prepare with confidence</h3><p>Preview cleaning steps, engineer useful features and keep the source untouched.</p></div><Layers3 size={21} /></article>
-            <article><span className="cap-number">03</span><div><h3>Explore the relationships</h3><p>Find patterns, compare segments and build visual explanations.</p></div><Table2 size={21} /></article>
-            <article><span className="cap-number">04</span><div><h3>Ask better questions</h3><p>Use a local AI analyst to explain findings and suggest what to investigate next.</p></div><Sparkles size={21} /></article>
-          </div>
-        </section>
-      </main>
-
-      <footer className="footer"><a className="wordmark" href="#top"><span className="brand-symbol">d<span>·</span></span><span>datasense</span></a><span>DATA, DECODED.</span><span>BUILT FOR CLARITY · 2026</span></footer>
-    </div>
-  );
+        </div>:<div className="dataset-workspace">
+          <div className="dataset-topbar"><div className="dataset-file"><span className="file-symbol"><FileSpreadsheet size={17}/></span><div><strong>{dataset.name}</strong><small>Loaded in this browser · source file unchanged</small></div></div><div className="dataset-actions"><button className="capsule capsule-quiet capsule-small" onClick={exportCsv}><Download size={14}/> Export filtered CSV</button><button className="icon-button" aria-label="Close dataset" onClick={reset}><X size={17}/></button></div></div>
+          <div className="dataset-tabs" role="tablist"><button className={view==="overview"?"active":""} onClick={()=>setView("overview")}><Activity size={14}/> Overview</button><button className={view==="fields"?"active":""} onClick={()=>setView("fields")}><Layers3 size={14}/> Field profile</button><button className={view==="records"?"active":""} onClick={()=>setView("records")}><Table2 size={14}/> Records</button></div>
+          <div className="metric-grid"><article className="metric-card"><span>RECORDS</span><strong>{fmt(dataset.rows.length)}</strong><small>Rows detected</small></article><article className="metric-card"><span>FIELDS</span><strong>{fmt(columns.length)}</strong><small>{metrics.numeric} numeric fields</small></article><article className="metric-card"><span>COMPLETENESS</span><strong>{metrics.completeness}%</strong><small>{fmt(metrics.missing)} empty cells</small></article><article className="metric-card"><span>DUPLICATES</span><strong>{fmt(metrics.duplicates)}</strong><small>Exact duplicate rows</small></article></div>
+          {view==="overview"&&<div className="analysis-grid"><article className="analysis-card"><div className="analysis-card-head"><div><span>QUICK LOOK / NUMERIC SIGNAL</span><h3>{trend?trend.col:"No numeric field detected"}</h3></div><span className="chart-label">FIRST {trend?trend.vals.length:0} ROWS</span></div>{trend?<div className="sparkline-wrap"><svg viewBox="0 0 240 88" role="img" aria-label={"Preview trend for "+trend.col}><defs><linearGradient id="signalFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#b8a16a" stopOpacity=".35"/><stop offset="100%" stopColor="#b8a16a" stopOpacity="0"/></linearGradient></defs><polygon points={"0,88 "+trend.points+" 240,88"} fill="url(#signalFill)"/><polyline points={trend.points} fill="none" stroke="#b8a16a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-axis"><span>ROW 01</span><span>ROW {String(trend.vals.length).padStart(2,"0")}</span></div></div>:<p className="empty-note">Add a numeric column to see a quick visual profile.</p>}<div className="analysis-card-foot"><span>DESCRIPTIVE PREVIEW</span><span>{trend?"MAX "+fmt(trend.max):"—"}</span></div></article><article className="analysis-card profile-card"><div className="analysis-card-head"><div><span>DATASET COMPOSITION</span><h3>Field overview</h3></div><Database size={18}/></div><div className="composition-list"><div><span>Numeric fields</span><strong>{metrics.numeric}</strong></div><div><span>Text / category fields</span><strong>{metrics.categorical}</strong></div><div><span>Empty cells</span><strong>{fmt(metrics.missing)}</strong></div><div><span>Completeness</span><strong>{metrics.completeness}%</strong></div></div><div className="analysis-card-foot"><span>BASED ON ALL ROWS</span><span>{columns.length} FIELDS</span></div></article></div>}
+          {view==="fields"&&<div className="profile-table-wrap"><table className="data-table"><thead><tr><th>FIELD</th><th>DETECTED TYPE</th><th>FILLED</th><th>UNIQUE</th><th>MINIMUM</th><th>MAXIMUM</th></tr></thead><tbody>{profile.map(p=><tr key={p.column}><td className="field-name">{p.column}</td><td><span className="type-chip">{p.type}</span></td><td>{fmt(p.filled)}</td><td>{fmt(p.unique)}</td><td>{p.min===null?"—":fmt(p.min)}</td><td>{p.max===null?"—":fmt(p.max)}</td></tr>)}</tbody></table><p className="table-note">Showing up to 12 fields. Numeric ranges use finite numeric values.</p></div>}
+          {view==="records"&&<div className="records-card"><div className="records-toolbar"><div><span className="section-kicker">RECORD EXPLORER</span><h3>Search your rows.</h3></div><label className="search-field"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search every field…"/><span>{filtered.length}</span></label></div><div className="profile-table-wrap"><table className="data-table"><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{filtered.slice(0,100).map((r,i)=><tr key={i}>{columns.map(c=><td key={c}>{r[c]===null||r[c]===undefined||r[c]===""?<span className="null-value">—</span>:String(r[c])}</td>)}</tr>)}</tbody></table></div><div className="records-foot"><span>SHOWING {Math.min(filtered.length,100)} OF {filtered.length} MATCHING ROWS</span><button className="sample-link" onClick={()=>setQuery("")}><RotateCcw size={13}/> Clear search</button></div></div>}
+        </div>}
+      </section>
+      <section className="chapters-section" id="chapters"><div className="chapters-heading"><div><span className="eyebrow"><span className="eyebrow-rule"/> THE EXHIBITION / 04 CHAPTERS</span><h2>From observation<br/>to <em>understanding.</em></h2></div><p>Every stage has a purpose. The next useful action should feel obvious — and the evidence should stay close at hand.</p></div><div className="chapter-grid"><article><span>01 / STRUCTURE</span><Database size={20}/><h3>Understand the shape.</h3><p>See what is present, what is missing and how each field behaves.</p><b>PROFILE</b></article><article><span>02 / PREPARATION</span><Layers3 size={20}/><h3>Prepare with confidence.</h3><p>Review data quality and understand the impact of each change.</p><b>REFINE</b></article><article><span>03 / DISCOVERY</span><Activity size={20}/><h3>Find the relationships.</h3><p>Explore distributions, patterns and connections in the evidence.</p><b>EXPLORE</b></article><article><span>04 / INTERPRETATION</span><Sparkles size={20}/><h3>Ask better questions.</h3><p>Build a grounded explanation from the data you can inspect.</p><b>INTERPRET</b></article></div></section>
+    </main>
+    <footer className="footer"><a className="wordmark" href="#top"><span className="brand-mark"><i/><b/></span><span className="wordmark-type">data<span>sense</span><small>THE DATA OBSERVATORY</small></span></a><span>LOOK CLOSER. FIND WHAT MATTERS.</span><span>BUILT FOR CLARITY · 2026</span></footer>
+  </div>;
 }
-
-export default App;
