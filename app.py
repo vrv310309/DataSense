@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import streamlit.components.v1 as components
 
 from datasense.engine import add_derived_column, automatic_insights, clean_frame, column_profile, normalize_columns, outlier_report, quality_summary, top_correlations
 from datasense.ollama import OllamaError, ask_dataset, list_models
@@ -16,39 +17,45 @@ st.set_page_config(page_title="DataSense — Analytics workspace", page_icon="�
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
-:root{--ink:#172c35;--teal:#2B5364;--coral:#B34A4A;--sand:#E8D7B5;--sage:#9eafa0;--muted:#718084;--glass:rgba(255,255,255,.72)}
-html,body,[class*="css"]{font-family:'Space Grotesk',sans-serif;color:var(--ink)}
-.stApp{background:radial-gradient(ellipse at 8% 0%,rgba(232,215,181,.35),transparent 34%),radial-gradient(ellipse at 92% 12%,rgba(158,175,160,.22),transparent 30%),linear-gradient(180deg,#f7f7f3,#eef2ef)}
-.block-container{max-width:1500px;padding-top:1.8rem;padding-bottom:4rem}
-[data-testid="stHeader"]{background:rgba(247,247,243,.7)}
-section[data-testid="stSidebar"]{background:linear-gradient(180deg,#2B5364,#1d3944);border-right:1px solid rgba(255,255,255,.12)}
-section[data-testid="stSidebar"] *{color:#f5f4ee}
-section[data-testid="stSidebar"] hr{border-color:rgba(255,255,255,.18)}
-section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"]{background:rgba(255,255,255,.1);border:1px dashed rgba(255,255,255,.35);border-radius:16px}
-section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button{color:var(--ink)}
-h1,h2,h3,h4{letter-spacing:-.045em;color:var(--ink)}
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap');
+:root{--ink:#e9e7d8;--muted:#9ca99a;--deep:#081c1d;--teal:#6f9280;--moss:#b9c69d;--line:rgba(204,215,188,.16)}
+html,body,[class*="css"]{font-family:'Manrope',sans-serif;color:var(--ink)}
+.stApp{background:radial-gradient(ellipse at 50% -12%,#24453c 0%,#102b29 34%,#081c1d 72%);color:var(--ink)}
+.block-container{max-width:1600px;padding:1.1rem clamp(1rem,3vw,3.2rem) 4rem}
+[data-testid="stHeader"]{background:rgba(8,28,29,.78)}
+[data-testid="stToolbar"]{right:1rem}
+section[data-testid="stSidebar"]{background:#0b2222;border-right:1px solid var(--line)}
+section[data-testid="stSidebar"] *{color:#e9e7d8}
+section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"]{background:rgba(194,208,174,.07);border:1px dashed rgba(194,208,174,.34);border-radius:3px}
+section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button{color:#102b29;background:#c4cda9}
+h1,h2,h3,h4{font-family:'Playfair Display',serif!important;font-weight:400!important;letter-spacing:-.035em;color:#eeecdf}
+h1{font-size:clamp(2rem,3vw,3rem)!important}
+h2{font-size:2rem!important}
+h3{font-size:1.45rem!important}
+p,li{color:#b6c0b0}
 code,[data-testid="stMetricValue"],.mono{font-family:'DM Mono',monospace!important}
-.brand-kicker,.section-label{font:500 .7rem 'DM Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--coral)}
-.hero{position:relative;overflow:hidden;padding:2.3rem;border:1px solid rgba(255,255,255,.95);border-radius:26px;background:linear-gradient(118deg,rgba(255,255,255,.9),rgba(255,255,255,.44));box-shadow:0 18px 48px rgba(31,55,62,.08);backdrop-filter:blur(18px);margin:.4rem 0 1.4rem}
-.hero:after{content:"";position:absolute;width:220px;height:220px;right:5%;top:-75px;opacity:.45;background:linear-gradient(90deg,transparent 48%,rgba(43,83,100,.12) 48% 52%,transparent 52%),linear-gradient(0deg,transparent 48%,rgba(43,83,100,.12) 48% 52%,transparent 52%);background-size:22px 22px;mask-image:linear-gradient(135deg,#000,transparent 75%);pointer-events:none}
-.hero-title{font-size:clamp(2.1rem,4vw,3.6rem);line-height:1.02;font-weight:700;letter-spacing:-.07em;margin:.25rem 0 .7rem}
-.hero-copy{color:var(--muted);max-width:680px;font-size:1rem;line-height:1.65}
-.pixel{display:inline-block;width:10px;height:10px;background:var(--coral);box-shadow:10px 0 0 var(--sand),0 10px 0 var(--teal),10px 10px 0 var(--sage);margin-right:12px;vertical-align:middle}
-.glass-card{background:var(--glass);border:1px solid rgba(255,255,255,.94);border-radius:19px;padding:1.1rem 1.2rem;box-shadow:0 12px 34px rgba(31,55,62,.055);backdrop-filter:blur(16px)}
-.metric-label{font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
-.metric-value{font:600 1.75rem 'DM Mono',monospace;color:var(--teal);margin-top:.3rem}
-.metric-note{font-size:.75rem;color:var(--muted);margin-top:.2rem}
-div[data-testid="stTabs"] button[role="tab"]{border-radius:999px;padding:.55rem .9rem;margin-right:.2rem;transition:all .2s ease;border:1px solid transparent}
-div[data-testid="stTabs"] button[aria-selected="true"]{background:rgba(43,83,100,.1);border-color:rgba(43,83,100,.18);color:var(--teal);font-weight:700}
-div[data-testid="stTabs"] button:hover{background:rgba(232,215,181,.36)}
-.stButton>button,.stDownloadButton>button{border:1px solid rgba(43,83,100,.22);border-radius:13px;background:linear-gradient(135deg,#2B5364,#376b78);color:white;font-weight:600;padding:.62rem 1rem;box-shadow:0 5px 0 rgba(23,44,53,.14),0 10px 22px rgba(43,83,100,.13);transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s ease,filter .18s ease}
-.stButton>button:hover,.stDownloadButton>button:hover{color:white;filter:brightness(1.08);transform:translateY(-3px);box-shadow:0 8px 0 rgba(23,44,53,.1),0 16px 28px rgba(43,83,100,.19)}
-.stButton>button:active,.stDownloadButton>button:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(23,44,53,.18)}
-.stButton>button:focus-visible{outline:3px solid rgba(179,74,74,.42);outline-offset:3px}
-[data-testid="stMetric"],[data-testid="stDataFrame"],[data-testid="stPlotlyChart"]{background:var(--glass);border:1px solid rgba(255,255,255,.94);border-radius:17px;overflow:hidden;box-shadow:0 10px 28px rgba(31,55,62,.045)}
-[data-testid="stTextInput"] input,[data-testid="stSelectbox"] [data-baseweb="select"]>div,[data-testid="stTextArea"] textarea{border-radius:12px}
-.footer{color:#829092;font:.68rem 'DM Mono',monospace;letter-spacing:.08em;border-top:1px solid rgba(43,83,100,.13);padding-top:1rem;margin-top:2.5rem}
+.brand-kicker,.section-label{font:500 .65rem 'DM Mono',monospace;letter-spacing:.2em;text-transform:uppercase;color:#bdc99f}
+.glass-card{background:rgba(195,211,185,.055);border:0;border-top:1px solid rgba(205,216,191,.26);border-radius:0;padding:1.15rem .3rem;box-shadow:none;backdrop-filter:none}
+.metric-label{font:10px 'DM Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:#a9b7a1}
+.metric-value{font:400 2rem 'Playfair Display',serif;color:#e7e7d5;margin-top:.35rem}
+.metric-note{font:10px 'DM Mono',monospace;color:#8f9f91;margin-top:.3rem}
+div[data-testid="stTabs"]{border-bottom:1px solid var(--line)}
+div[data-testid="stTabs"] button[role="tab"]{border-radius:0;padding:.85rem .8rem;margin-right:.8rem;background:transparent;border:0;border-bottom:1px solid transparent;color:#9ba99b;font:10px 'DM Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
+div[data-testid="stTabs"] button[aria-selected="true"]{background:transparent;border-bottom:1px solid #c2cda6;color:#e8eadb;font-weight:500}
+div[data-testid="stTabs"] button:hover{background:rgba(194,208,174,.06);color:#e8eadb}
+.stButton>button,.stDownloadButton>button{border:1px solid rgba(195,208,177,.4);border-radius:2px;background:rgba(194,208,174,.1);color:#e8eadb;font:10px 'DM Mono',monospace;letter-spacing:.1em;text-transform:uppercase;padding:.7rem 1rem;box-shadow:none;transition:background .25s ease,border-color .25s ease,transform .25s ease}
+.stButton>button:hover,.stDownloadButton>button:hover{color:#fff;background:rgba(194,208,174,.2);border-color:#c2cda6;transform:translateY(-2px);box-shadow:none}
+.stButton>button:active,.stDownloadButton>button:active{transform:translateY(0)}
+.stButton>button:focus-visible{outline:2px solid #c2cda6;outline-offset:3px}
+[data-testid="stMetric"],[data-testid="stDataFrame"],[data-testid="stPlotlyChart"]{background:rgba(194,208,174,.035);border:1px solid rgba(194,208,174,.12);border-radius:2px;overflow:hidden;box-shadow:none}
+[data-testid="stDataFrame"]{color:#e8eadb}
+[data-testid="stTextInput"] input,[data-testid="stSelectbox"] [data-baseweb="select"]>div,[data-testid="stTextArea"] textarea,[data-testid="stNumberInput"] input{border-radius:2px;background:rgba(194,208,174,.06);color:#f0eddf;border-color:rgba(194,208,174,.22)}
+[data-testid="stRadio"] label,[data-testid="stCheckbox"] label{color:#c2cbb9}
+hr{border-color:var(--line)}
+.stCaption,small{color:#93a293!important}
+.footer{color:#75887c;font:9px 'DM Mono',monospace;letter-spacing:.17em;border-top:1px solid var(--line);padding-top:1rem;margin-top:2.5rem}
+[data-testid="stAlert"]{background:rgba(194,208,174,.07);border:1px solid var(--line);border-radius:2px;color:#e8eadb}
+@media(max-width:700px){.block-container{padding-top:.6rem}div[data-testid="stTabs"] button[role="tab"]{padding:.7rem .35rem;margin-right:.2rem;font-size:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 """, unsafe_allow_html=True)
@@ -124,6 +131,9 @@ with st.sidebar:
     st.caption("DATASENSE / ANALYTICS WORKSPACE")
 
 
+hero_path = Path(__file__).parent / "datasense" / "immersive_hero.html"
+components.html(hero_path.read_text(encoding="utf-8"), height=430, scrolling=False)
+
 if uploaded is not None:
     try:
         raw_bytes = uploaded.getvalue()
@@ -150,16 +160,14 @@ elif st.session_state.get("load_sample"):
     st.session_state["source_signature"] = ("sample", len(original))
     st.session_state["load_sample"] = False
 
-st.markdown('<div class="brand-kicker">A clearer view of your data</div><div style="display:flex;align-items:center;gap:8px"><span class="pixel"></span><h1 style="margin:0;font-size:2.55rem">DataSense</h1></div><p style="color:#718084;margin:.35rem 0 1.2rem">Explore the signal. Understand the story. Make better decisions.</p>', unsafe_allow_html=True)
+st.markdown('<div class="brand-kicker" style="margin:1.2rem 0 1.6rem">YOUR WORKSPACE / DATA, IN CONTEXT</div>', unsafe_allow_html=True)
 
 if "working_data" not in st.session_state:
-    st.markdown('<div class="hero"><div class="brand-kicker">Your analytics workspace</div><div class="hero-title">Make data<br>make sense.</div><div class="hero-copy">Profile, clean, investigate and explain your data in one focused workspace. Bring a CSV or Excel file into the sidebar to get started.</div><div style="margin-top:1.6rem;font:.7rem DM Mono,monospace;color:#2B5364;letter-spacing:.12em">01 / PREPARE &nbsp;&nbsp; 02 / ANALYSE &nbsp;&nbsp; 03 / EXPLAIN &nbsp;&nbsp; 04 / EXPORT</div></div>', unsafe_allow_html=True)
-    c1, c2, c3 = st.columns(3)
-    with c1: st.markdown('<div class="glass-card"><div class="section-label">01 / Prepare</div><h3>Clean with control</h3><p style="color:#718084">Preview missing-value treatment, remove duplicates and create new features.</p></div>', unsafe_allow_html=True)
-    with c2: st.markdown('<div class="glass-card"><div class="section-label">02 / Investigate</div><h3>Find the signal</h3><p style="color:#718084">Explore distributions, correlations, trends and unusual observations.</p></div>', unsafe_allow_html=True)
-    with c3: st.markdown('<div class="glass-card"><div class="section-label">03 / Explain</div><h3>Ask your data</h3><p style="color:#718084">Use an optional local Ollama model to ask questions in natural language.</p></div>', unsafe_allow_html=True)
-    st.info("Tip: use Load sample dataset to explore the workspace without uploading your own file.")
-    st.markdown('<div class="footer">DATASENSE · LOCAL-FIRST ANALYTICS · AI IS OPTIONAL</div>', unsafe_allow_html=True)
+    st.markdown('<div style="padding:2rem 0 1rem;border-top:1px solid rgba(194,208,174,.18)"><div class="section-label">A NEW STUDY BEGINS HERE</div><h2 style="font-size:2.4rem!important;margin:.7rem 0">Bring a dataset into view.</h2><p style="max-width:580px;color:#a8b5a5">Upload a CSV or Excel workbook from the left panel, or open the sample study to explore the workspace. Your source file stays untouched while you work.</p></div>', unsafe_allow_html=True)
+    if st.button("OPEN THE SAMPLE STUDY  ↗"):
+        st.session_state["load_sample"] = True
+        st.rerun()
+    st.markdown('<div class="footer">01 / OBSERVE &nbsp;&nbsp; 02 / INTERPRET &nbsp;&nbsp; 03 / REFINE &nbsp;&nbsp; 04 / SHARE</div>', unsafe_allow_html=True)
     st.stop()
 
 if st.session_state["working_data"].empty or st.session_state["working_data"].shape[1] == 0:
