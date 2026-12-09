@@ -8,3 +8,8 @@ venv/
 .DS_Store
 Thumbs.db
 *.log
+
+# Generated locally by the Forma observatory model build
+frontend/public/models/grand-observatory.glb
+frontend/public/models/grand-observatory-preview.png
+frontend/public/models/grand-observatory-blueprint.svg
