@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Check, Database, Download, FileSpreadsheet, FileUp, Layers3, Menu, Search, Sparkles, Table2, UploadCloud, X, RotateCcw } from "lucide-react";
@@ -26,56 +27,58 @@ function ObservatoryScene() {
     if (!host) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#0b1020");
-    scene.fog = new THREE.Fog("#0b1020", 12, 28);
-    const camera = new THREE.PerspectiveCamera(38, 1, .1, 80);
-    camera.position.set(0, 4.1, 13.1);
-    camera.lookAt(0, 3.05, -.4);
+    scene.fog = new THREE.Fog("#0b1020", 13, 30);
+    const camera = new THREE.PerspectiveCamera(38, 1, .1, 90);
+    camera.position.set(0, 4.3, 14.2);
+    camera.lookAt(0, 2.85, 0);
     const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false, powerPreference:"low-power" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.08;
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xf6e9ca, 0x10182a, 1.65));
-    const sun = new THREE.DirectionalLight(0xf1d9a4, 3.2); sun.position.set(-4,10,5); scene.add(sun);
-    const fill = new THREE.PointLight(0x8299c4, 20, 20, 2); fill.position.set(4,5,-3); scene.add(fill);
-    const apertureLight = new THREE.PointLight(0xe9d5a4, 34, 16, 2); apertureLight.position.set(0,8.5,-.5); scene.add(apertureLight);
+    scene.add(new THREE.HemisphereLight(0xe5dfd0, 0x11192d, 1.35));
+    const key = new THREE.DirectionalLight(0xe7d3a4, 3.0);
+    key.position.set(-4, 10, 6);
+    scene.add(key);
+    const fill = new THREE.PointLight(0x7185ad, 16, 24, 2);
+    fill.position.set(4, 5, -4);
+    scene.add(fill);
+    const oculusLight = new THREE.PointLight(0xd9c18d, 28, 18, 2);
+    oculusLight.position.set(0, 7.8, 0);
+    scene.add(oculusLight);
 
-    const mat = (color, roughness=.8, metalness=.02) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-    const stone = mat(0x222d49,.84);
-    const cream = mat(0xcbbd9f,.76);
-    const dark = mat(0x11192d,.9);
-    const gold = mat(0xb8a16a,.42,.6);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(7.3,128),mat(0x151d32,.68,.12));
-    floor.rotation.x=-Math.PI/2; scene.add(floor);
-    [1.35,2.1,3.15,4.25,5.3].forEach((r,i)=>{const ring=new THREE.Mesh(new THREE.TorusGeometry(r,i===2?.02:.012,8,128),i===2?gold:cream);ring.rotation.x=Math.PI/2;ring.position.y=.025+i*.002;scene.add(ring);});
-    const path = new THREE.Mesh(new THREE.BoxGeometry(3.9,.1,8.4),dark); path.position.set(0,.04,5.1); scene.add(path);
-    [-1.72,1.72].forEach(x=>{const line=new THREE.Mesh(new THREE.BoxGeometry(.025,.02,7.8),gold);line.position.set(x,.1,5.1);scene.add(line);});
-
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(5.15,5.15,3.8,96,1,true),stone); wall.position.y=2.25; scene.add(wall);
-    [[.42,.11,cream],[4.12,.15,gold]].forEach(([y,r,m])=>{const band=new THREE.Mesh(new THREE.TorusGeometry(5.13,r,12,128),m);band.rotation.x=Math.PI/2;band.position.y=y;scene.add(band);});
-    for(let i=0;i<16;i++){const a=i/16*Math.PI*2,x=Math.cos(a)*4.72,z=Math.sin(a)*4.72-.5;const col=new THREE.Mesh(new THREE.CylinderGeometry(.105,.14,3.5,16),cream);col.position.set(x,2.05,z);scene.add(col);const cap=new THREE.Mesh(new THREE.CylinderGeometry(.22,.16,.16,20),gold);cap.position.set(x,3.78,z);scene.add(cap);const base=new THREE.Mesh(new THREE.CylinderGeometry(.2,.22,.16,20),cream);base.position.set(x,.36,z);scene.add(base);}
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(5.15,96,48,0,Math.PI*2,.19,Math.PI/2-.19),new THREE.MeshStandardMaterial({color:0x1b2540,roughness:.9,side:THREE.BackSide}));dome.position.set(0,3.95,-.5);scene.add(dome);
-    const oculus = new THREE.Mesh(new THREE.TorusGeometry(.98,.16,20,128),gold);oculus.position.set(0,9.02,-.5);oculus.rotation.x=Math.PI/2;scene.add(oculus);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(.8,96),new THREE.MeshBasicMaterial({color:0xe8d4a4,transparent:true,opacity:.12,side:THREE.DoubleSide}));lens.position.set(0,8.99,-.5);lens.rotation.x=-Math.PI/2;scene.add(lens);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.2,1.2,4.2,64,1,true),new THREE.MeshBasicMaterial({color:0xd9c28e,transparent:true,opacity:.055,side:THREE.DoubleSide,depthWrite:false}));shaft.position.set(0,6.95,-.5);scene.add(shaft);
-    for(let i=0;i<5;i++){const a=Math.PI+(i-2)*.39,x=Math.sin(a)*4.93,z=Math.cos(a)*4.93-.5;const bay=new THREE.Mesh(new THREE.BoxGeometry(.04,1.45,.88),cream);bay.position.set(x,2.15,z);bay.rotation.y=a;scene.add(bay);const inset=new THREE.Mesh(new THREE.BoxGeometry(.045,1.08,.58),dark);inset.position.set(x*.995,2.15,z*.995);inset.rotation.y=a;scene.add(inset);}
-    [-2.35,2.35].forEach(x=>{const pier=new THREE.Mesh(new THREE.BoxGeometry(.34,3.8,.46),cream);pier.position.set(x,1.9,4.55);scene.add(pier);});
-    const lintel=new THREE.Mesh(new THREE.BoxGeometry(5.05,.38,.55),gold);lintel.position.set(0,3.82,4.55);scene.add(lintel);
-    for(let i=0;i<8;i++){const a=i/8*Math.PI*2,lamp=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.12),gold);lamp.position.set(Math.cos(a)*4.92,3.35,Math.sin(a)*4.92-.5);scene.add(lamp);}
+    let loaded = false;
+    const loader = new GLTFLoader();
+    loader.load("/models/grand-observatory.glb", (gltf) => {
+      gltf.scene.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        if (object.material) {
+          object.material.envMapIntensity = 0.7;
+          object.material.needsUpdate = true;
+        }
+      });
+      scene.add(gltf.scene);
+      loaded = true;
+      host.dataset.modelState = "ready";
+    }, undefined, () => {
+      host.dataset.modelState = "unavailable";
+    });
 
     let frame=0, pointer=0, target=0;
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.fov=w<620?44:38;camera.position.z=w<620?15:13.1;camera.updateProjectionMatrix();renderer.setSize(w,h);};
-    const onPointer=e=>{const rect=host.getBoundingClientRect();pointer=((e.clientX-rect.left)/Math.max(rect.width,1)-.5)*.16;};
+    const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.fov=w<620?44:38;camera.position.z=w<620?16:14.2;camera.updateProjectionMatrix();renderer.setSize(w,h);};
+    const onPointer=e=>{const rect=host.getBoundingClientRect();pointer=((e.clientX-rect.left)/Math.max(rect.width,1)-.5)*.12;};
     host.addEventListener("pointermove",onPointer);window.addEventListener("resize",resize);
     const observer=new ResizeObserver(resize);observer.observe(host);
-    const animate=()=>{frame=requestAnimationFrame(animate);if(!reduced){target+=(pointer-target)*.025;scene.rotation.y=target+Math.sin(performance.now()*.00012)*.012;apertureLight.intensity=34+Math.sin(performance.now()*.0005)*2;}renderer.render(scene,camera);};
+    const animate=()=>{frame=requestAnimationFrame(animate);if(!reduced){target+=(pointer-target)*.025;scene.rotation.y=target+Math.sin(performance.now()*.00012)*.009;if(loaded)oculusLight.intensity=28+Math.sin(performance.now()*.0005)*1.5;}renderer.render(scene,camera);};
     resize();animate();
-    return ()=>{cancelAnimationFrame(frame);observer.disconnect();host.removeEventListener("pointermove",onPointer);window.removeEventListener("resize",resize);scene.traverse(o=>{o.geometry?.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});renderer.dispose();renderer.domElement.remove();};
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();host.removeEventListener("pointermove",onPointer);window.removeEventListener("resize",resize);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});renderer.dispose();renderer.domElement.remove();};
   },[]);
-  return <div className="observatory-canvas" ref={hostRef} role="img" aria-label="Original procedural 3D observatory interior with circular rotunda, columns, oculus and entrance axis" />;
+  return <div className="observatory-canvas" ref={hostRef} role="img" aria-label="Forma-generated 3D observatory interior with circular rotunda, radial columns, oculus and monumental entrance" />;
 }
 
 function parseFile(file) {
