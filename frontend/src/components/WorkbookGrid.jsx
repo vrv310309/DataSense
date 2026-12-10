@@ -228,6 +228,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                             onChange={(event) => setEditing(current => ({ ...current, value: event.target.value }))}
                             onBlur={(event) => { if (event.currentTarget.dataset.cancel === "true") return; commitCell(viewIndex, columnIndex, editing.value); }}
                             onKeyDown={(event) => {
+                              event.stopPropagation();
                               if (event.key === "Enter") event.currentTarget.blur();
                               if (event.key === "Escape") { event.currentTarget.dataset.cancel = "true"; setEditing(null); }
                             }}
