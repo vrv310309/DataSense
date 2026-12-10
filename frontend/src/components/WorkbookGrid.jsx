@@ -31,9 +31,13 @@ function coerceValue(raw, current, format, date1904) {
     }
   }
   const hasNumericMask = /[0#?]/.test(cleanFormat) && !looksLikeDate;
-  if ((typeof current === "number" || (current == null && hasNumericMask)) && text.trim() !== "") {
-    const numeric = Number(text.replace(/,/g, "").trim());
-    if (Number.isFinite(numeric)) return numeric;
+  const numericText = text.trim().replace(/,/g, "");
+  const numericLiteral = /^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(numericText);
+  const preserveLeadingZeroId = /^0\\d+$/.test(numericText);
+  if ((typeof current === "number" || (current == null && numericLiteral && (hasNumericMask || !preserveLeadingZeroId))) && numericText !== "") {
+    const percentInput = hasNumericMask && String(format).includes("%") && numericText.endsWith("%");
+    const numeric = Number(percentInput ? numericText.slice(0, -1) : numericText);
+    if (Number.isFinite(numeric)) return percentInput ? numeric / 100 : numeric;
   }
   if (typeof current === "boolean") {
     const value = text.trim().toLowerCase();
