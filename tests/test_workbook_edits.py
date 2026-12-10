@@ -32,6 +32,23 @@ def make_workbook() -> bytes:
 
 def test_edits_values_and_preserves_formulas_styles_and_other_package_parts() -> None:
     original = make_workbook()
+    # Include ignorable extension namespaces, which must survive worksheet edits.
+    package = BytesIO()
+    with zipfile.ZipFile(BytesIO(original), "r") as source, zipfile.ZipFile(package, "w") as target:
+        for info in source.infolist():
+            payload = source.read(info.filename)
+            if info.filename == "xl/worksheets/sheet1.xml":
+                xml = payload.decode("utf-8")
+                xml = xml.replace(
+                    "<worksheet ",
+                    '<worksheet xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+                    'xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac" '
+                    'mc:Ignorable="x14ac" ',
+                    1,
+                )
+                payload = xml.encode("utf-8")
+            target.writestr(info, payload)
+    original = package.getvalue()
     with zipfile.ZipFile(BytesIO(original)) as source:
         original_names = source.namelist()
         original_parts = {name: source.read(name) for name in original_names}
@@ -49,8 +66,13 @@ def test_edits_values_and_preserves_formulas_styles_and_other_package_parts() ->
     with zipfile.ZipFile(BytesIO(edited)) as result:
         assert result.namelist() == original_names
         for name in original_names:
-            if name != "xl/worksheets/sheet1.xml" and name != "xl/worksheets/sheet2.xml":
+            if name not in {"xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"}:
                 assert result.read(name) == original_parts[name]
+        worksheet_xml = result.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert 'mc:Ignorable="x14ac"' in worksheet_xml
+        workbook_xml = result.read("xl/workbook.xml").decode("utf-8")
+        assert 'fullCalcOnLoad="1"' in workbook_xml
+        assert 'forceFullCalc="1"' in workbook_xml
 
     workbook = load_workbook(BytesIO(edited), data_only=False)
     assert workbook["Model"]["A2"].value == 150
