@@ -60,6 +60,17 @@ const SAMPLE_SHEETS = [
 const fmt = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value);
 const bytes = (size) => size < 1024 * 1024 ? (size / 1024).toFixed(0) + " KB" : (size / 1024 / 1024).toFixed(2) + " MB";
 
+function uniqueHeaders(headerRow, columnCount) {
+  const counts = new Map();
+  return Array.from({ length: columnCount }, (_, index) => {
+    const raw = headerRow[index];
+    const base = raw == null || String(raw).trim() === "" ? "Column " + (index + 1) : String(raw);
+    const count = counts.get(base) || 0;
+    counts.set(base, count + 1);
+    return count ? base + "_" + count : base;
+  });
+}
+
 async function parseWorkbook(file) {
   if (file.size > 30 * 1024 * 1024) throw new Error("This preview currently supports files up to 30 MiB. Larger-workbook streaming is planned next.");
   const extension = file.name.split(".").pop()?.toLowerCase();
@@ -69,15 +80,45 @@ async function parseWorkbook(file) {
       complete: (result) => result.errors.length ? reject(new Error(result.errors[0].message)) : resolve(result.data),
       error: reject,
     }));
-    return [{ name: "Data", rows }];
+    const columns = Object.keys(rows[0] || {});
+    return [{
+      name: "Data", rows, columns, format: "csv",
+      rowNumbers: rows.map((_, index) => index + 2),
+      columnNumbers: columns.map((_, index) => index + 1),
+      formulaCells: [],
+    }];
   }
   if (["xlsx", "xls", "xlsm", "xltx", "xltm"].includes(extension)) {
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: "array", cellDates: true, bookVBA: extension === "xlsm" });
-    return workbook.SheetNames.map((name) => ({
-      name,
-      rows: XLSX.utils.sheet_to_json(workbook.Sheets[name], { defval: null, raw: false, blankrows: false }),
-    }));
+    const workbook = XLSX.read(buffer, { type: "array", cellDates: true, bookVBA: extension === "xlsm", cellFormula: true });
+    return workbook.SheetNames.map((name) => {
+      const worksheet = workbook.Sheets[name];
+      const range = worksheet["!ref"] ? XLSX.utils.decode_range(worksheet["!ref"]) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
+      const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null, raw: false, blankrows: true });
+      const columnCount = Math.max(0, range.e.c - range.s.c + 1);
+      const columns = uniqueHeaders(matrix[0] || [], columnCount);
+      const rows = matrix.slice(1).map((values) => {
+        const row = {};
+        columns.forEach((column, index) => { row[column] = values[index] ?? null; });
+        return row;
+      });
+      const formulaCells = [];
+      Object.keys(worksheet).forEach((address) => {
+        if (address.startsWith("!")) return;
+        const cell = worksheet[address];
+        if (!cell?.f) return;
+        const coordinate = XLSX.utils.decode_cell(address);
+        const rowIndex = coordinate.r - range.s.r - 1;
+        const columnIndex = coordinate.c - range.s.c;
+        if (rowIndex >= 0 && columnIndex >= 0) formulaCells.push(rowIndex + ":" + columnIndex);
+      });
+      return {
+        name, rows, columns, format: extension,
+        rowNumbers: rows.map((_, index) => range.s.r + index + 2),
+        columnNumbers: columns.map((_, index) => range.s.c + index + 1),
+        formulaCells,
+      };
+    });
   }
   throw new Error("Choose a CSV or Excel workbook.");
 }
@@ -91,11 +132,12 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [history, setHistory] = useState({ past: [], future: [] });
   const inputRef = useRef(null);
 
   const currentSheet = dataset?.sheets?.find((sheet) => sheet.name === activeSheet) || null;
   const rows = currentSheet?.rows || [];
-  const columns = useMemo(() => rows.length ? Object.keys(rows[0]) : [], [rows]);
+  const columns = useMemo(() => currentSheet?.columns || (rows.length ? Object.keys(rows[0]) : []), [currentSheet, rows]);
   const metrics = useMemo(() => {
     if (!rows.length || !columns.length) return { missing: 0, duplicates: 0, numeric: 0, completeness: 100 };
     const total = rows.length * columns.length;
@@ -106,12 +148,22 @@ function App() {
   }, [rows, columns]);
 
   const openSample = useCallback(() => {
+    const sheets = SAMPLE_SHEETS.map((sheet) => {
+      const rows = sheet.rows.map((row) => ({ ...row }));
+      const columns = Object.keys(rows[0] || {});
+      return {
+        name: sheet.name, rows, columns,
+        originalRows: rows.map((row) => ({ ...row })),
+        rowNumbers: rows.map((_, index) => index + 2),
+        columnNumbers: columns.map((_, index) => index + 1),
+        formulaCells: [], format: "sample",
+      };
+    });
     setDataset({
       name: "Illustrative three-statement model.xlsx",
-      sourceFile: null,
-      fileSize: null,
-      sheets: SAMPLE_SHEETS.map((sheet) => ({ name: sheet.name, rows: sheet.rows.map((row) => ({ ...row })) })),
+      sourceFile: null, fileSize: null, format: "sample", edits: [], sheets,
     });
+    setHistory({ past: [], future: [] });
     setActiveSheet("Income Statement");
     setPage("workbooks");
     setTab("grid");
@@ -124,10 +176,16 @@ function App() {
     setBusy(true);
     setError("");
     try {
-      const sheets = await parseWorkbook(file);
-      if (!sheets.length) throw new Error("This file does not contain any worksheets.");
+      const parsedSheets = await parseWorkbook(file);
+      if (!parsedSheets.length) throw new Error("This file does not contain any worksheets.");
+      const sheets = parsedSheets.map((sheet) => ({
+        ...sheet,
+        originalRows: sheet.rows.map((row) => ({ ...row })),
+      }));
       const first = sheets.find((sheet) => sheet.rows.length) || sheets[0];
-      setDataset({ name: file.name, sourceFile: file, fileSize: file.size, sheets });
+      const extension = file.name.split(".").pop()?.toLowerCase();
+      setDataset({ name: file.name, sourceFile: file, fileSize: file.size, format: extension, edits: [], sheets });
+      setHistory({ past: [], future: [] });
       setActiveSheet(first.name);
       setPage("workbooks");
       setTab("grid");
@@ -148,20 +206,97 @@ function App() {
   }, [dataset]);
 
   const applyCellChanges = useCallback((changes) => {
+    const sheet = dataset?.sheets?.find((item) => item.name === activeSheet);
+    if (!sheet) return;
+    const locked = new Set(sheet.formulaCells || []);
+    const operationChanges = changes.flatMap((change) => {
+      const columnIndex = sheet.columns.indexOf(change.column);
+      if (columnIndex < 0 || locked.has(change.rowIndex + ":" + columnIndex)) return [];
+      const before = sheet.rows[change.rowIndex]?.[change.column];
+      if (Object.is(before, change.value)) return [];
+      const sourceRow = sheet.rowNumbers?.[change.rowIndex];
+      const sourceColumn = sheet.columnNumbers?.[columnIndex];
+      const cellRef = sourceRow && sourceColumn
+        ? XLSX.utils.encode_cell({ r: sourceRow - 1, c: sourceColumn - 1 })
+        : null;
+      return [{
+        rowIndex: change.rowIndex,
+        column: change.column,
+        before,
+        after: change.value,
+        originalValue: sheet.originalRows?.[change.rowIndex]?.[change.column] ?? null,
+        cell: cellRef,
+      }];
+    });
+    if (!operationChanges.length) return;
+    const operation = { sheetName: activeSheet, changes: operationChanges };
     setDataset((current) => {
       if (!current) return current;
-      const active = current.sheets.find((sheet) => sheet.name === activeSheet);
-      if (!active) return current;
-      const patches = new Map();
-      changes.forEach((change) => {
-        const patch = patches.get(change.rowIndex) || {};
-        patch[change.column] = change.value;
-        patches.set(change.rowIndex, patch);
+      const nextSheets = current.sheets.map((item) => {
+        if (item.name !== activeSheet) return item;
+        const rows = item.rows.map((row) => ({ ...row }));
+        operationChanges.forEach((change) => {
+          rows[change.rowIndex] = { ...rows[change.rowIndex], [change.column]: change.after };
+        });
+        return { ...item, rows };
       });
-      const nextRows = active.rows.map((row, index) => patches.has(index) ? { ...row, ...patches.get(index) } : row);
-      return { ...current, sheets: current.sheets.map((sheet) => sheet.name === activeSheet ? { ...sheet, rows: nextRows } : sheet) };
+      const edits = new Map((current.edits || []).map((edit) => [edit.sheet + "!" + edit.cell, edit]));
+      operationChanges.forEach((change) => {
+        if (!change.cell) return;
+        const key = activeSheet + "!" + change.cell;
+        if (Object.is(change.after, change.originalValue)) edits.delete(key);
+        else edits.set(key, { sheet: activeSheet, cell: change.cell, value: change.after });
+      });
+      return { ...current, sheets: nextSheets, edits: Array.from(edits.values()) };
     });
-  }, [activeSheet]);
+    setHistory((current) => ({
+      past: [...current.past, operation].slice(-100),
+      future: [],
+    }));
+  }, [activeSheet, dataset]);
+
+  const applyHistoryOperation = useCallback((operation, valueKey) => {
+    setDataset((current) => {
+      if (!current) return current;
+      const nextSheets = current.sheets.map((sheet) => {
+        if (sheet.name !== operation.sheetName) return sheet;
+        const rows = sheet.rows.map((row) => ({ ...row }));
+        operation.changes.forEach((change) => {
+          rows[change.rowIndex] = { ...rows[change.rowIndex], [change.column]: change[valueKey] };
+        });
+        return { ...sheet, rows };
+      });
+      const edits = new Map((current.edits || []).map((edit) => [edit.sheet + "!" + edit.cell, edit]));
+      operation.changes.forEach((change) => {
+        if (!change.cell) return;
+        const key = operation.sheetName + "!" + change.cell;
+        const value = change[valueKey];
+        if (Object.is(value, change.originalValue)) edits.delete(key);
+        else edits.set(key, { sheet: operation.sheetName, cell: change.cell, value });
+      });
+      return { ...current, sheets: nextSheets, edits: Array.from(edits.values()) };
+    });
+  }, []);
+
+  const undo = useCallback(() => {
+    const operation = history.past[history.past.length - 1];
+    if (!operation) return;
+    applyHistoryOperation(operation, "before");
+    setHistory((current) => ({
+      past: current.past.slice(0, -1),
+      future: [operation, ...current.future],
+    }));
+  }, [history, applyHistoryOperation]);
+
+  const redo = useCallback(() => {
+    const operation = history.future[0];
+    if (!operation) return;
+    applyHistoryOperation(operation, "after");
+    setHistory((current) => ({
+      past: [...current.past, operation].slice(-100),
+      future: current.future.slice(1),
+    }));
+  }, [history, applyHistoryOperation]);
 
   const exportCsv = useCallback(() => {
     if (!rows.length) return;
@@ -171,11 +306,44 @@ function App() {
     anchor.href = url;
     anchor.download = dataset.name.replace(/\.[^.]+$/, "") + "-" + activeSheet.replace(/[^a-z0-9]+/gi, "-") + ".csv";
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [rows, dataset, activeSheet]);
+
+  const exportWorkbook = useCallback(async () => {
+    if (!dataset?.sourceFile || !dataset.edits?.length || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const body = new FormData();
+      body.append("file", dataset.sourceFile, dataset.sourceFile.name);
+      body.append("changes", JSON.stringify(dataset.edits));
+      const base = import.meta.env.VITE_DATASENSE_API_URL || "";
+      const response = await fetch(base + "/api/workbooks/export", { method: "POST", body });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.detail || ("Workbook export failed (" + response.status + ")."));
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const extension = dataset.name.includes(".") ? dataset.name.slice(dataset.name.lastIndexOf(".")) : ".xlsx";
+      const stem = dataset.name.slice(0, dataset.name.length - extension.length);
+      anchor.href = url;
+      anchor.download = stem + "-edited" + extension;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) {
+      setError(cause?.message?.includes("fetch")
+        ? "The local DataSense engine is not running. Start it with npm run api from the frontend directory."
+        : cause?.message || "The workbook could not be exported.");
+    } finally {
+      setBusy(false);
+    }
+  }, [dataset, busy]);
 
   const closeWorkbook = () => {
     setDataset(null);
+    setHistory({ past: [], future: [] });
     setActiveSheet("");
     setQuery("");
     setPage("overview");
@@ -184,15 +352,24 @@ function App() {
 
   useEffect(() => {
     const onKeyDown = (event) => {
+      const isEditingText = ["INPUT", "TEXTAREA"].includes(event.target?.tagName) || event.target?.isContentEditable;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "o") {
         event.preventDefault();
         inputRef.current?.click();
+      }
+      if (!isEditingText && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo(); else undo();
+      }
+      if (!isEditingText && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        redo();
       }
       if (event.key === "Escape") setSidebarOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [undo, redo]);
 
   const navButton = (id, icon, label, disabled = false) => (
     <button
