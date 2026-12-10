@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
-import "./workbench-shell.css";
 
 const SAMPLE_SHEETS = [
   {
