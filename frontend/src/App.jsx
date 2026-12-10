@@ -565,7 +565,7 @@ function App() {
                       <>
                         <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
                         <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false}/>
-                        <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>VIRTUALIZED GRID / SOURCE PRESERVED</span></div>
+                        <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>FORMULAS LOCKED · RECALCULATE ON OPEN IN EXCEL</span></div>
                       </>
                     )}
 
