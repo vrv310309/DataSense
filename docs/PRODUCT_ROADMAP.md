@@ -11,6 +11,18 @@ DataSense is a local-first financial workbench for investment banking, investmen
 - **Local-first:** no cloud account or network connection required for core import, inspection, analysis and export.
 - **Analyst speed:** keyboard-first navigation, batch operations, templates, reusable checks and large-workbook performance.
 
+## Current workbook foundation
+
+The first safe-editing slice is being implemented in the workbench:
+
+- Imported modern Excel files retain their original upload as the export source; edits are tracked separately in the local session.
+- Individual formula cells, array/shared-formula ranges and the non-anchor cells of merged ranges are read-only in the grid and backend.
+- XLSX, XLSM, XLTX and XLTM export patches only the targeted worksheet XML cells; other workbook package entries are copied through unchanged.
+- Export creates a new `-edited` file, preserves existing cell style attributes, and flags formula caches for recalculation when an Excel-compatible application opens the output.
+- DataSense does not calculate formulas. Cached formula results shown in the grid may be stale after input edits; recalculation is requested on open, not performed by DataSense.
+- Legacy XLS and CSV do not use the workbook-preserving export path. CSV remains available as a flat active-sheet export.
+- This is a deliberately bounded first slice, not a claim of complete Excel round-trip compatibility. Real-world feature coverage and regression fixtures must expand before broad compatibility is advertised.
+
 ## Priority 0 — make the workbook trustworthy
 
 1. **Excel fidelity and safe editing**
