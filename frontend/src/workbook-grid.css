@@ -1,0 +1,30 @@
+.workbook-grid-shell{border:1px solid rgba(43,83,100,.16);border-radius:8px;overflow:hidden;background:#f4f0e7}
+.workbook-grid-toolbar{min-height:34px;display:flex;align-items:center;gap:17px;padding:0 12px;border-bottom:1px solid rgba(43,83,100,.12);background:#e9e4d8;color:#768083;font:7px var(--mono);letter-spacing:.08em;flex-wrap:wrap}
+.workbook-grid-toolbar>span{display:inline-flex;align-items:center;gap:6px}
+.workbook-grid-toolbar svg{color:#a18855}
+.workbook-grid-toolbar .workbook-grid-count{margin-left:auto;color:#536973}
+.workbook-grid-viewport{height:480px;overflow:auto;position:relative;overscroll-behavior:contain;outline:none}
+.workbook-grid{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;color:#354a54;font:10px var(--mono)}
+.workbook-grid th,.workbook-grid td{width:180px;max-width:180px;height:38px;padding:0 10px;border-right:1px solid rgba(43,83,100,.07);border-bottom:1px solid rgba(43,83,100,.075);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f8f5ee}
+.workbook-grid thead{position:sticky;top:0;z-index:5}
+.workbook-grid thead th{height:38px;background:#e7e1d4;color:#52646d;font-size:9px;font-weight:600}
+.workbook-grid .workbook-row-number-col{width:52px}
+.workbook-grid .grid-row-number-head,.workbook-grid .grid-row-number{position:sticky;left:0;z-index:4;width:52px;max-width:52px;text-align:right;background:#eee9dd;color:#98968b;font-size:8px}
+.workbook-grid .grid-row-number-head{z-index:7}
+.grid-sort-button{width:100%;height:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:transparent;color:inherit;padding:0;text-align:left;font:inherit}
+.grid-sort-button span:first-child{overflow:hidden;text-overflow:ellipsis}
+.sort-placeholder{width:12px;height:12px;flex:0 0 auto}
+.grid-filter-row th{height:32px;background:#f0ece2!important}
+.grid-column-filter{height:24px;display:flex;align-items:center;gap:5px;padding:0 6px;border:1px solid rgba(43,83,100,.12);border-radius:4px;background:#f9f7f1;color:#90948c}
+.grid-column-filter input{min-width:0;width:100%;border:0;outline:0;background:transparent;color:#334d5a;font:8px var(--mono)}
+.grid-column-filter input::placeholder{color:#a4a39a}
+.workbook-grid .grid-cell{position:relative;cursor:cell}
+.workbook-grid .grid-cell:hover{background:#f0eee5}
+.workbook-grid .grid-cell.selected{outline:2px solid #a88f58;outline-offset:-2px;background:#f9f3df;z-index:2}
+.grid-cell-editor{width:calc(100% + 14px);height:30px;margin-left:-7px;padding:0 6px;border:1px solid #a88f58;border-radius:2px;background:#fffdf6;color:#243d4b;font:10px var(--mono);outline:none}
+.grid-null{color:#b0aca1}
+.grid-spacer-row td{padding:0!important;border:0!important;background:transparent!important}
+.grid-empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#899096;font:10px var(--mono)}
+.workbook-grid-footer{min-height:30px;display:flex;align-items:center;gap:15px;padding:0 12px;border-top:1px solid rgba(43,83,100,.11);background:#efebdf;color:#8b8b80;font:7px var(--mono);letter-spacing:.08em;flex-wrap:wrap}
+.workbook-grid-footer span:last-child{margin-left:auto}
+@media(max-width:700px){.workbook-grid-toolbar{gap:8px;padding:8px;align-items:flex-start;flex-direction:column}.workbook-grid-toolbar .workbook-grid-count{margin-left:0}.workbook-grid-viewport{height:400px}.workbook-grid-footer{padding:8px;align-items:flex-start;flex-direction:column;gap:5px}.workbook-grid-footer span:last-child{margin-left:0}}
