@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Clipboard, Filter, Pencil, Search } from "lucide-react";
 import "../workbook-grid.css";
 
@@ -23,6 +23,12 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
   const [sort, setSort] = useState(null);
   const [selected, setSelected] = useState({ viewRow: 0, column: 0 });
   const [editing, setEditing] = useState(null);
+
+  useEffect(() => {
+    if (viewportRef.current) viewportRef.current.scrollTop = 0;
+    setScrollTop(0);
+    setSelected({ viewRow: 0, column: 0 });
+  }, [query, filters, sort]);
 
   const visibleRows = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -64,9 +70,19 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
       column: Math.max(0, Math.min(columns.length - 1, column)),
     };
     setSelected(next);
-    requestAnimationFrame(() => {
+    const viewport = viewportRef.current;
+    if (viewport) {
+      const rowTop = next.viewRow * ROW_HEIGHT;
+      const rowBottom = rowTop + ROW_HEIGHT;
+      if (rowTop < viewport.scrollTop) viewport.scrollTop = rowTop;
+      else if (rowBottom > viewport.scrollTop + viewport.clientHeight) {
+        viewport.scrollTop = Math.max(0, rowBottom - viewport.clientHeight);
+      }
+      setScrollTop(viewport.scrollTop);
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       viewportRef.current?.querySelector('[data-cell-position="' + next.viewRow + "-" + next.column + '"]')?.focus();
-    });
+    }));
   }
 
   function commitCell(viewRow, column, rawValue) {
@@ -135,7 +151,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
   return (
     <div className="workbook-grid-shell">
       <div className="workbook-grid-toolbar">
-        <span><Clipboard size={13}/> COPY / PASTE CELLS</span>
+        <span><Clipboard size={13}/> COPY SELECTED CELL / PASTE TABULAR RANGES</span>
         <span><Pencil size={13}/> DOUBLE-CLICK OR PRESS ENTER TO EDIT</span>
         <span className="workbook-grid-count">{visibleRows.length.toLocaleString("en-IN")} ROWS</span>
       </div>
@@ -210,10 +226,10 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                             className="grid-cell-editor"
                             value={editing.value}
                             onChange={(event) => setEditing(current => ({ ...current, value: event.target.value }))}
-                            onBlur={() => commitCell(viewIndex, columnIndex, editing.value)}
+                            onBlur={(event) => { if (event.currentTarget.dataset.cancel === "true") return; commitCell(viewIndex, columnIndex, editing.value); }}
                             onKeyDown={(event) => {
                               if (event.key === "Enter") event.currentTarget.blur();
-                              if (event.key === "Escape") setEditing(null);
+                              if (event.key === "Escape") { event.currentTarget.dataset.cancel = "true"; setEditing(null); }
                             }}
                           />
                         ) : row[column] == null || row[column] === "" ? (
