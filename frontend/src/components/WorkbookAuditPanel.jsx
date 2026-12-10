@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, FileCheck2, FileSpreadsheet, RefreshCw, Sheet, ShieldCheck } from "lucide-react";
-import "./workbook-audit.css";
+import "../workbook-audit.css";
 
 export default function WorkbookAuditPanel({ file, sheets = [], activeSheet, onSelectSheet }) {
   const [report, setReport] = useState(null);
