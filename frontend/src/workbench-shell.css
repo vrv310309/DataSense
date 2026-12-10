@@ -536,3 +536,40 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #6d8e
 .ds-footer span{color:#5b6e72}
 .ds-sidebar-backdrop{background:rgba(38,57,67,.22)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Extend the same contrast rules into the dense spreadsheet and audit surfaces. */
+.workbook-kicker,.workbook-audit-section-title{color:#61776f}
+.workbook-audit-button{background:#356b67;border-color:#356b67;color:#fff}
+.workbook-audit-button:hover:not(:disabled){background:#2d5c59}
+.workbook-sheet-ribbon button{background:#fff;border-color:#cbd6d2;color:#40545e}
+.workbook-sheet-ribbon button.active{background:#e9efed;border-color:#aebfb7;color:#2b424b}
+.workbook-audit-note{background:#edf3f0;color:#405f56}
+.workbook-audit-error{background:#f3e9e8;color:#774b49}
+.workbook-audit-status>span{color:#4d7064}
+.workbook-audit-status small{color:#586a72}
+.workbook-audit-metrics article{border-color:#d5ddda;border-left-color:#58756c;background:#fff}
+.workbook-audit-metrics article>span{color:#596d73}
+.workbook-audit-metrics article strong{color:#2b424b}
+.workbook-audit-metrics article small{color:#596d73}
+.workbook-audit-table-wrap{border-color:#d2dbd7;background:#fff}
+.workbook-audit-table-wrap th{background:#eaf0ed;color:#344f55}
+.workbook-audit-table-wrap th,.workbook-audit-table-wrap td{border-color:#e3e9e6}
+.workbook-audit-table-wrap td{color:#465c63}
+.workbook-audit-table-wrap td code{color:#805d59}
+.workbook-audit-disclaimer{background:#f2eee5;border-color:#ddd5c6;color:#625b4d}
+.workbook-audit-disclaimer p{color:#625b4d}
+.workbook-grid-shell{border-color:#d0d9d5;background:#fff}
+.workbook-grid-toolbar{background:#edf3f0;color:#405f56}
+.workbook-grid-viewport{background:#fff}
+.workbook-grid{color:#263943}
+.workbook-grid th,.workbook-grid td{background:#fff;color:#344b54;border-color:#e2e8e5}
+.workbook-grid thead th{background:#eaf0ed;color:#2b424b}
+.workbook-grid .grid-row-number-head,.workbook-grid .grid-row-number{background:#f1f4f2;color:#596d73}
+.grid-column-filter{background:#fff;border-color:#cbd6d2;color:#526d70}
+.grid-column-filter input{color:#263943}
+.grid-column-filter input::placeholder{color:#68797d}
+.grid-sort-button{color:#2b424b}
+.workbook-grid .grid-cell:hover{background:#f0f5f2}
+.workbook-grid .grid-cell.selected{outline:2px solid #58756c;background:#edf3f0}
+.grid-cell-editor{color:#263943}
+.workbook-grid-footer{background:#edf3f0;color:#526b63}
