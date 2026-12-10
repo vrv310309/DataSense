@@ -60,6 +60,8 @@ def test_edits_values_and_preserves_formulas_styles_and_other_package_parts() ->
             {"sheet": "Model", "cell": "A2", "value": 150},
             {"sheet": "Model", "cell": "B2", "value": "  reviewed  "},
             {"sheet": "Hidden inputs", "cell": "B1", "value": 0.3},
+            {"sheet": "Model", "cell": "D2", "value": "New input"},
+            {"sheet": "Model", "cell": "A4", "value": 999},
         ],
     )
 
@@ -78,6 +80,8 @@ def test_edits_values_and_preserves_formulas_styles_and_other_package_parts() ->
     assert workbook["Model"]["A2"].value == 150
     assert workbook["Model"]["B2"].value == "  reviewed  "
     assert workbook["Model"]["C2"].value == "=SUM(A2:B2)"
+    assert workbook["Model"]["D2"].value == "New input"
+    assert workbook["Model"]["A4"].value == 999
     assert workbook["Model"]["A2"].fill.fgColor.rgb.endswith("DDE8E2")
     assert workbook["Hidden inputs"].sheet_state == "hidden"
     assert workbook["Hidden inputs"]["B1"].value == 0.3
