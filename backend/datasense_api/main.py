@@ -6,7 +6,7 @@ import logging
 import json
 from io import BytesIO
 from pathlib import PurePath
-from urllib.parse import quote
+import mimetypes
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -111,11 +111,12 @@ async def export_edited_workbook(
     stem = safe_name[:-len(suffix)] if suffix else safe_name
     output_name = f"{stem}-edited{suffix}"
     headers = {
-        "Content-Disposition": f"attachment; filename={quote(output_name)}",
+        "Content-Disposition": f'attachment; filename="{output_name.replace(chr(34), "")}"',
         "X-DataSense-Change-Count": str(len(parsed_changes)),
     }
+    content_type = mimetypes.guess_type(output_name)[0] or "application/octet-stream"
     return StreamingResponse(
         BytesIO(exported),
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        media_type=content_type,
         headers=headers,
     )
