@@ -365,14 +365,14 @@ function App() {
                       </div>
                       <div className="ds-panel-actions">
                         {tab === "grid" && <label className="ds-search"><Search size={15}/><input id="ds-global-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search all fields…"/><kbd>/</kbd></label>}
-                        {tab === "grid" && <button className="ds-utility-button" onClick={() => setQuery("")}><Filter size={14}/> Clear filters</button>}
+                        {tab === "grid" && <button className="ds-utility-button" onClick={() => setQuery("")}><Filter size={14}/> Clear search</button>}
                       </div>
                     </div>
 
                     {tab === "grid" && (
                       <>
                         <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
-                        <WorkbookGrid rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges}/>
+                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges}/>
                         <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>VIRTUALIZED GRID / SOURCE PRESERVED</span></div>
                       </>
                     )}
