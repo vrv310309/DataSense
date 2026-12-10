@@ -573,3 +573,28 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #6d8e
 .workbook-grid .grid-cell.selected{outline:2px solid #58756c;background:#edf3f0}
 .grid-cell-editor{color:#263943}
 .workbook-grid-footer{background:#edf3f0;color:#526b63}
+
+/* DataSense stellar-growth identity: the same muted teal and sage as the workbench. */
+.ds-brand-symbol{
+  width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;
+  border:1px solid #cbd8d2;border-radius:12px;background:#f7f9f8;
+}
+.ds-brand-symbol img{display:block;width:36px;height:36px;object-fit:contain}
+.ds-brand strong{font-family:Georgia,"Times New Roman",serif;font-size:21px;font-weight:600;letter-spacing:-.6px;color:#263943}
+.ds-brand small{color:#64766f}
+.ds-title-actions .ds-button{white-space:nowrap}
+.ds-title-actions .ds-button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
+.workbook-grid .formula-cell{background:#f7f9f8;color:#53686a}
+.workbook-grid .formula-cell.selected{background:#edf3f0}
+.grid-formula-tag{
+  display:inline-flex;margin-left:7px;vertical-align:1px;padding:1px 4px;
+  border:1px solid #d3ded8;border-radius:4px;background:#edf3f0;
+  color:#58756c;font:700 9px var(--ds-mono);letter-spacing:.01em;
+}
+@media(max-width:900px){
+  .ds-title-actions{justify-content:flex-start}
+}
+@media(max-width:560px){
+  .ds-title-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .ds-title-actions .ds-button{justify-content:center}
+}
