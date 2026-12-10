@@ -103,7 +103,8 @@ async function parseWorkbook(file) {
         columns.forEach((column, index) => { row[column] = values[index] ?? null; });
         return row;
       });
-      const formulaCells = [];
+      const formulaSet = new Set();
+      const lockedSet = new Set();
       const numberFormats = {};
       Object.keys(worksheet).forEach((address) => {
         if (address.startsWith("!")) return;
@@ -115,14 +116,48 @@ async function parseWorkbook(file) {
           numberFormats[rowIndex + ":" + columnIndex] = cell.z;
         }
         if (cell?.f && rowIndex >= 0 && columnIndex >= 0) {
-          formulaCells.push(rowIndex + ":" + columnIndex);
+          formulaSet.add(rowIndex + ":" + columnIndex);
+          lockedSet.add(rowIndex + ":" + columnIndex);
+        }
+        // SheetJS exposes array-formula ranges on cell.F. Protect every
+        // populated data cell in that range, including non-anchor spill cells.
+        if (typeof cell?.F === "string") {
+          try {
+            const formulaRange = XLSX.utils.decode_range(cell.F);
+            const firstRow = Math.max(formulaRange.s.r, range.s.r + 1);
+            const lastRow = Math.min(formulaRange.e.r, range.e.r);
+            const firstColumn = Math.max(formulaRange.s.c, range.s.c);
+            const lastColumn = Math.min(formulaRange.e.c, range.e.c);
+            for (let row = firstRow; row <= lastRow; row += 1) {
+              for (let column = firstColumn; column <= lastColumn; column += 1) {
+                const key = (row - range.s.r - 1) + ":" + (column - range.s.c);
+                formulaSet.add(key);
+                lockedSet.add(key);
+              }
+            }
+          } catch { /* An invalid formula range stays protected at its anchor. */ }
+        }
+      });
+      // A merged range can only be edited through its top-left anchor.
+      (worksheet["!merges"] || []).forEach((merge) => {
+        const firstRow = Math.max(merge.s.r, range.s.r + 1);
+        const lastRow = Math.min(merge.e.r, range.e.r);
+        const firstColumn = Math.max(merge.s.c, range.s.c);
+        const lastColumn = Math.min(merge.e.c, range.e.c);
+        for (let row = firstRow; row <= lastRow; row += 1) {
+          for (let column = firstColumn; column <= lastColumn; column += 1) {
+            if (row === merge.s.r && column === merge.s.c) continue;
+            lockedSet.add((row - range.s.r - 1) + ":" + (column - range.s.c));
+          }
         }
       });
       return {
         name, rows, columns, format: extension,
         rowNumbers: rows.map((_, index) => range.s.r + index + 2),
         columnNumbers: columns.map((_, index) => range.s.c + index + 1),
-        formulaCells, numberFormats, date1904,
+        formulaCells: Array.from(formulaSet),
+        lockedCells: Array.from(lockedSet),
+        numberFormats, date1904,
       };
     });
   }
@@ -214,7 +249,7 @@ function App() {
   const applyCellChanges = useCallback((changes) => {
     const sheet = dataset?.sheets?.find((item) => item.name === activeSheet);
     if (!sheet) return;
-    const locked = new Set(sheet.formulaCells || []);
+    const locked = new Set(sheet.lockedCells || sheet.formulaCells || []);
     const operationChanges = changes.flatMap((change) => {
       const columnIndex = sheet.columns.indexOf(change.column);
       if (columnIndex < 0 || locked.has(change.rowIndex + ":" + columnIndex)) return [];
@@ -564,7 +599,7 @@ function App() {
                     {tab === "grid" && (
                       <>
                         <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
-                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false}/>
+                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.lockedCells || currentSheet?.formulaCells || []} formulaCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false}/>
                         <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>FORMULAS LOCKED · RECALCULATE ON OPEN IN EXCEL</span></div>
                       </>
                     )}
