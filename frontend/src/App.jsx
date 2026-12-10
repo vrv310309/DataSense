@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import {
-  Activity, ArrowRight, BarChart3, Check, ChevronDown, Download,
+  Activity, ArrowRight, BarChart3, Check, Download,
   FileCheck2, FileSpreadsheet, FileUp, FolderOpen, LayoutDashboard,
-  Plus, Search, ShieldCheck, Table2, X, Menu, ArrowUpRight, Database,
+  Search, ShieldCheck, Table2, X, Menu, ArrowUpRight, Database,
   Filter, Layers3, LockKeyhole,
 } from "lucide-react";
 import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
@@ -207,7 +207,7 @@ function App() {
     </button>
   );
 
-  const uploadControl = (
+  const uploadControl = () => (
     <button className="ds-button ds-button-primary" onClick={() => inputRef.current?.click()} disabled={busy}>
       <FileUp size={16}/>{busy ? "Opening…" : "Import workbook"}
     </button>
@@ -265,7 +265,7 @@ function App() {
           </div>
           <div className="ds-topbar-actions">
             <div className="ds-local-pill"><ShieldCheck size={14}/><span>LOCAL MODE</span></div>
-            <button className="ds-icon-button" title="Search workbook (Ctrl+O imports a file)" onClick={() => { setPage("workbooks"); document.getElementById("ds-global-search")?.focus(); }}><Search size={17}/></button>
+            <button className="ds-icon-button" title="Search workbook (Ctrl+O imports a file)" onClick={() => { setPage("workbooks"); requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus()); }} disabled={!dataset}><Search size={17}/></button>
             {uploadControl}
           </div>
         </header>
@@ -320,7 +320,7 @@ function App() {
             <section className="ds-workbooks">
               {!dataset ? (
                 <>
-                  <div className="ds-page-title-row"><div><div className="ds-eyebrow"><span/> WORKSPACE / 01</div><h1>Workbooks</h1><p>Open a workbook to inspect its structure and work with its sheets.</p></div>{uploadControl}</div>
+                  <div className="ds-page-title-row"><div><div className="ds-eyebrow"><span/> WORKSPACE / 01</div><h1>Workbooks</h1><p>Open a workbook to inspect its structure and work with its sheets.</p></div>{uploadControl()}</div>
                   <div className="ds-empty-workbooks">
                     <div className="ds-empty-mark"><FileSpreadsheet size={27}/></div>
                     <h2>No workbook is open.</h2>
