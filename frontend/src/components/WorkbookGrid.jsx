@@ -242,12 +242,12 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                       <td
                         key={column}
                         className={(isSelected ? "grid-cell selected" : "grid-cell") + (locked.has(sourceIndex + ":" + columnIndex) ? " formula-cell" : "")}
-                        title={locked.has(sourceIndex + ":" + columnIndex) ? "Formula cell — protected from direct edits" : undefined}
+                        title={formulas.has(sourceIndex + ":" + columnIndex) ? "Formula cell — protected from direct edits" : locked.has(sourceIndex + ":" + columnIndex) ? "Merged cell interior — protected from direct edits" : undefined}
                         data-cell-position={viewIndex + "-" + columnIndex}
                         tabIndex={isSelected ? 0 : -1}
                         onFocus={() => setSelected({ viewRow: viewIndex, column: columnIndex })}
                         onClick={() => setSelected({ viewRow: viewIndex, column: columnIndex })}
-                        onDoubleClick={() => setEditing({ viewRow: viewIndex, column: columnIndex, value: String(row[column] ?? "") })}
+                        onDoubleClick={() => { if (!locked.has(sourceIndex + ":" + columnIndex)) setEditing({ viewRow: viewIndex, column: columnIndex, value: String(row[column] ?? "") }); }}
                         onKeyDown={(event) => handleCellKeyDown(event, viewIndex, columnIndex)}
                       >
                         {isEditing ? (
