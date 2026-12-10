@@ -374,12 +374,12 @@ def _xml_reference_ranges(
 ) -> list[tuple[int, int, int, int]]:
     """Read formula or merged-cell references without reserializing worksheet XML."""
     tag_pattern = re.compile(
-        r"<" + re.escape(prefix) + re.escape(tag_name) + r"\\b([^>]*)>"
+        r"<" + re.escape(prefix) + re.escape(tag_name) + r"\b([^>]*)>"
     )
     ranges: list[tuple[int, int, int, int]] = []
     for match in tag_pattern.finditer(worksheet_xml):
         attributes = match.group(1)
-        reference = re.search(r"\\bref\\s*=\\s*(['\"])(.*?)\\1", attributes)
+        reference = re.search(r"\bref\s*=\s*(['\"])(.*?)\1", attributes)
         if not reference:
             continue
         try:
