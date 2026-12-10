@@ -17,6 +17,7 @@ The first safe-editing slice is being implemented in the workbench:
 
 - Imported modern Excel files retain their original upload as the export source; edits are tracked separately in the local session.
 - Individual formula cells, array/shared-formula ranges and the non-anchor cells of merged ranges are read-only in the grid and backend.
+- The active-sheet formula review shows formula text, saved/cached results, missing cached values and cached error cells; it does not evaluate formulas.
 - XLSX, XLSM, XLTX and XLTM export patches only the targeted worksheet XML cells; other workbook package entries are copied through unchanged.
 - Export creates a new `-edited` file, preserves existing cell style attributes, and flags formula caches for recalculation when an Excel-compatible application opens the output.
 - DataSense does not calculate formulas. Cached formula results shown in the grid may be stale after input edits; recalculation is requested on open, not performed by DataSense.
