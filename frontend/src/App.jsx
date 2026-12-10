@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import { Activity, ArrowUpRight, Check, Database, Download, FileSpreadsheet, FileUp, Layers3, Menu, Search, Sparkles, Table2, UploadCloud, X, RotateCcw } from "lucide-react";
