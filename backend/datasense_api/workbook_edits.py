@@ -15,7 +15,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from openpyxl.utils.cell import coordinate_to_tuple, column_index_from_string
+from openpyxl.utils.cell import coordinate_to_tuple, column_index_from_string, range_boundaries
 
 SUPPORTED_EXTENSIONS = {".xlsx", ".xlsm", ".xltx", ".xltm"}
 MAX_CHANGES = 50_000
@@ -215,6 +215,13 @@ def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[st
     if xml.find(sheet_data_close_tag, sheet_data_open.end()) < 0 and not sheet_data_open.group(0).rstrip().endswith("/>"):
         raise WorkbookEditError(f"Worksheet '{sheet_name}' has an incomplete sheet data section.")
 
+    formula_ranges = _xml_reference_ranges(
+        xml, prefix, "f", allow_formula_range=True
+    )
+    merged_ranges = _xml_reference_ranges(
+        xml, prefix, "mergeCell", allow_formula_range=False
+    )
+
     def cell_payload(value: Any) -> tuple[str, str]:
         if value is None:
             return "", ""
@@ -340,7 +347,48 @@ def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[st
         return source_xml[:row_match.start()] + new_row + source_xml[row_close_end:]
 
     for change in changes:
-        row_number, _ = coordinate_to_tuple(change["cell"])
+        row_number, column_number = coordinate_to_tuple(change["cell"])
+        for min_col, min_row, max_col, max_row in formula_ranges:
+            if min_col <= column_number <= max_col and min_row <= row_number <= max_row:
+                raise WorkbookEditError(
+                    f"Cell {sheet_name}!{change['cell']} belongs to an array/shared formula range. "
+                    "Edit an input cell outside the formula range."
+                )
+        for min_col, min_row, max_col, max_row in merged_ranges:
+            if min_col <= column_number <= max_col and min_row <= row_number <= max_row:
+                if (column_number, row_number) != (min_col, min_row):
+                    raise WorkbookEditError(
+                        f"Cell {sheet_name}!{change['cell']} is part of a merged range. "
+                        "Only the top-left cell of a merged range can be edited."
+                    )
         xml = update_row(xml, row_number, change["cell"], change["value"])
 
     return xml.encode("utf-8")
+
+
+def _xml_reference_ranges(
+    worksheet_xml: str,
+    prefix: str,
+    tag_name: str,
+    allow_formula_range: bool,
+) -> list[tuple[int, int, int, int]]:
+    """Read formula or merged-cell references without reserializing worksheet XML."""
+    tag_pattern = re.compile(
+        r"<" + re.escape(prefix) + re.escape(tag_name) + r"\\b([^>]*)>"
+    )
+    ranges: list[tuple[int, int, int, int]] = []
+    for match in tag_pattern.finditer(worksheet_xml):
+        attributes = match.group(1)
+        reference = re.search(r"\\bref\\s*=\\s*(['\"])(.*?)\\1", attributes)
+        if not reference:
+            continue
+        try:
+            bounds = range_boundaries(reference.group(2))
+        except ValueError:
+            continue
+        if not all(bounds):
+            continue
+        min_col, min_row, max_col, max_row = bounds
+        if allow_formula_range or min_col != max_col or min_row != max_row:
+            ranges.append((min_col, min_row, max_col, max_row))
+    return ranges
