@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import * as XLSX from "xlsx";
 import { ArrowDown, ArrowUp, Clipboard, Filter, Pencil, Search } from "lucide-react";
 import "../workbook-grid.css";
 
 const ROW_HEIGHT = 38;
 const OVERSCAN = 8;
+
+function formatCell(value, rowIndex, columnIndex, numberFormats) {
+  if (value == null || value === "") return "—";
+  const format = numberFormats[rowIndex + ":" + columnIndex];
+  if (typeof value === "number" && format) {
+    try { return XLSX.SSF.format(format, value); } catch { /* fall through to a safe number format */ }
+  }
+  if (typeof value === "number") return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 8 }).format(value);
+  return String(value);
+}
 
 function coerceValue(raw, current) {
   if (raw === "") return null;
@@ -16,13 +27,14 @@ function coerceValue(raw, current) {
   return raw;
 }
 
-export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange }) {
+export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], numberFormats = {} }) {
   const viewportRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [filters, setFilters] = useState({});
   const [sort, setSort] = useState(null);
   const [selected, setSelected] = useState({ viewRow: 0, column: 0 });
   const [editing, setEditing] = useState(null);
+  const locked = useMemo(() => new Set(lockedCells), [lockedCells]);
 
   useEffect(() => {
     if (viewportRef.current) viewportRef.current.scrollTop = 0;
@@ -88,7 +100,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
   function commitCell(viewRow, column, rawValue) {
     const entry = visibleRows[viewRow];
     const columnName = columns[column];
-    if (!entry || !columnName) return;
+    if (!entry || !columnName || locked.has(entry.sourceIndex + ":" + column)) return;
     onBulkChange?.([{
       rowIndex: entry.sourceIndex,
       column: columnName,
@@ -115,7 +127,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
       if (!entry) return;
       line.forEach((value, columnOffset) => {
         const columnName = columns[selected.column + columnOffset];
-        if (!columnName) return;
+        if (!columnName || locked.has(entry.sourceIndex + ":" + (selected.column + columnOffset))) return;
         changes.push({
           rowIndex: entry.sourceIndex,
           column: columnName,
@@ -133,7 +145,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
     if (event.key === "Enter" || event.key === "F2") {
       event.preventDefault();
       const entry = visibleRows[viewRow];
-      if (entry) setEditing({ viewRow, column, value: String(entry.row[columns[column]] ?? "") });
+      if (entry && !locked.has(entry.sourceIndex + ":" + column)) setEditing({ viewRow, column, value: String(entry.row[columns[column]] ?? "") });
       return;
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "Tab") {
@@ -212,7 +224,8 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                     return (
                       <td
                         key={column}
-                        className={isSelected ? "grid-cell selected" : "grid-cell"}
+                        className={(isSelected ? "grid-cell selected" : "grid-cell") + (locked.has(sourceIndex + ":" + columnIndex) ? " formula-cell" : "")}
+                        title={locked.has(sourceIndex + ":" + columnIndex) ? "Formula cell — protected from direct edits" : undefined}
                         data-cell-position={viewIndex + "-" + columnIndex}
                         tabIndex={isSelected ? 0 : -1}
                         onFocus={() => setSelected({ viewRow: viewIndex, column: columnIndex })}
@@ -236,7 +249,8 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                         ) : row[column] == null || row[column] === "" ? (
                           <span className="grid-null">—</span>
                         ) : (
-                          <span>{String(row[column])}</span>
+                          <span>{formatCell(row[column], sourceIndex, columnIndex, numberFormats)}</span>
+                          {locked.has(sourceIndex + ":" + columnIndex) && <small className="grid-formula-tag">fx</small>}
                         )}
                       </td>
                     );
