@@ -90,7 +90,7 @@ async function parseWorkbook(file) {
   }
   if (["xlsx", "xls", "xlsm", "xltx", "xltm"].includes(extension)) {
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: "array", cellDates: false, bookVBA: extension === "xlsm", cellFormula: true });
+    const workbook = XLSX.read(buffer, { type: "array", cellDates: false, bookVBA: extension === "xlsm", cellFormula: true, cellNF: true });
     const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
     return workbook.SheetNames.map((name) => {
       const worksheet = workbook.Sheets[name];
