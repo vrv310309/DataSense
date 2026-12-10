@@ -2,7 +2,17 @@ import { useState } from "react";
 import { AlertCircle, CheckCircle2, FileCheck2, FileSpreadsheet, RefreshCw, Sheet, ShieldCheck } from "lucide-react";
 import "../workbook-audit.css";
 
-export default function WorkbookAuditPanel({ file, sheets = [], activeSheet, onSelectSheet }) {
+export default function WorkbookAuditPanel({
+  file,
+  sheets = [],
+  activeSheet,
+  onSelectSheet,
+  formulaInventory = [],
+  formulaCount = 0,
+  formulaInventoryComplete = true,
+  cachedErrors = [],
+  cachedErrorCount = 0,
+}) {
   const [report, setReport] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -73,6 +83,61 @@ export default function WorkbookAuditPanel({ file, sheets = [], activeSheet, onS
         <div className="workbook-audit-note">
           <ShieldCheck size={15} />
           Sample dataset loaded. Import an Excel workbook to inspect formulas, hidden sheets and workbook metadata.
+        </div>
+      )}
+
+      {file && (formulaCount > 0 || cachedErrorCount > 0) && (
+        <div className="workbook-formula-review">
+          <div className="workbook-audit-section-title">
+            <span>FORMULA REVIEW / {activeSheet}</span>
+            <span>{formulaCount.toLocaleString("en-IN")} formulas · {cachedErrorCount.toLocaleString("en-IN")} cached errors</span>
+          </div>
+
+          {formulaInventory.length > 0 ? (
+            <>
+              <div className="workbook-audit-table-wrap">
+                <table>
+                  <thead><tr><th>CELL</th><th>FORMULA</th><th>CACHED RESULT</th></tr></thead>
+                  <tbody>
+                    {formulaInventory.slice(0, 100).map((item) => (
+                      <tr key={item.cell}>
+                        <td><code>{item.cell}</code></td>
+                        <td><code className="formula-code" title={item.formula}>{item.formula}</code></td>
+                        <td>
+                          {!item.hasCachedValue ? <span className="formula-cache-missing">NOT CACHED</span>
+                            : item.isCachedError ? <span className="formula-cache-error">{String(item.cachedValue)}</span>
+                              : <span>{String(item.cachedValue ?? "0")}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {(formulaInventory.length > 100 || !formulaInventoryComplete) && (
+                <p className="workbook-formula-cap">
+                  Showing up to 100 formula cells from a browser sample of {formulaInventory.length.toLocaleString("en-IN")}.
+                  {formulaInventoryComplete ? "" : " The sample is capped at 500 cells."}
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="workbook-audit-note">Formula cells were counted, but no formula sample is available in the browser preview.</div>
+          )}
+
+          {cachedErrorCount > 0 && (
+            <div className="workbook-formula-errors">
+              <strong>{cachedErrorCount.toLocaleString("en-IN")} cached error cells detected</strong>
+              <span>{cachedErrors.slice(0, 30).map((item) => item.cell + " · " + item.value).join("  /  ")}</span>
+            </div>
+          )}
+
+          <div className="workbook-audit-disclaimer">
+            <AlertCircle size={14}/>
+            <div>
+              <strong>Cached results are not recalculated.</strong>
+              <p>Formula text and saved results are read from the uploaded workbook. After input edits, cached results may be stale. DataSense does not evaluate formulas; exported files are flagged for recalculation when opened in Excel-compatible software.</p>
+            </div>
+          </div>
         </div>
       )}
 
