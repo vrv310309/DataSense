@@ -44,3 +44,21 @@
 @keyframes workbook-spin{to{transform:rotate(360deg)}}
 @media(max-width:700px){.workbook-inspector{padding:12px}.workbook-inspector-head{align-items:flex-start;flex-direction:column}.workbook-audit-button{min-height:32px}.workbook-audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workbook-audit-status{align-items:flex-start;flex-direction:column}.workbook-audit-table-wrap{max-height:210px}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
+
+.workbook-formula-review{margin-top:16px;padding-top:14px;border-top:1px solid #d5ddda;min-width:0}
+.workbook-formula-review .workbook-audit-section-title{color:#58756c}
+.workbook-formula-review .workbook-audit-table-wrap{max-height:330px;background:#fff}
+.workbook-formula-review .workbook-audit-table-wrap table{table-layout:fixed}
+.workbook-formula-review .workbook-audit-table-wrap th:nth-child(1),
+.workbook-formula-review .workbook-audit-table-wrap td:nth-child(1){width:88px}
+.workbook-formula-review .workbook-audit-table-wrap th:nth-child(2),
+.workbook-formula-review .workbook-audit-table-wrap td:nth-child(2){width:58%}
+.workbook-formula-review .workbook-audit-table-wrap th:nth-child(3),
+.workbook-formula-review .workbook-audit-table-wrap td:nth-child(3){width:27%}
+.workbook-formula-review .formula-code{max-width:100%;color:#2b5364}
+.formula-cache-missing{color:#7b8584;font-size:8px;letter-spacing:.06em}
+.formula-cache-error{color:#87575a;font-weight:700}
+.workbook-formula-cap{margin:7px 0 0;color:#6b7d78;font:8px/1.5 var(--mono)}
+.workbook-formula-errors{display:grid;gap:5px;margin-top:9px;padding:10px 12px;border:1px solid #e4d5d4;border-radius:7px;background:#fbf6f5}
+.workbook-formula-errors strong{color:#87575a;font:700 9px var(--mono)}
+.workbook-formula-errors span{color:#7a696a;font:8px/1.6 var(--mono);overflow-wrap:anywhere}
