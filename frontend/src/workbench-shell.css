@@ -318,3 +318,61 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .grid-cell-editor{font:12px var(--ds-sans);color:#173e49}
 .workbook-grid-footer{background:#edf2eb;color:#405f60;font:8px var(--ds-mono)}
 @media(max-width:700px){.workbook-grid-viewport{height:420px}}
+
+/* Final legibility pass: do not rely on tiny metadata labels */
+.ds-nav-label{font-size:10px}
+.ds-local-title,.ds-sidebar-meta{font-size:9px}
+.ds-sidebar-meta{color:#a9bdb5}
+.ds-breadcrumb{font-size:10px}
+.ds-card-topline{font-size:9px}
+.ds-ready{font-size:9px;font-weight:700}
+.ds-import-card>p{font-size:13px}
+.ds-formats span{font-size:9px}
+.ds-formats kbd{font-size:9px}
+.ds-sample-kicker,.ds-section-heading>div>span{font-size:9px}
+.ds-section-heading>span,.ds-tool-state,.ds-tool-card>span,.ds-bottom-note>span{font-size:9px}
+.ds-tool-card p{font-size:12px;line-height:1.65}
+.ds-tool-card h3{font-size:16px}
+.ds-local-card>span{font-size:11px}
+.ds-sidebar-empty{font-size:13px}
+.ds-open-file strong{font-size:12px}
+.ds-open-file small{font-size:10px}
+.ds-workbook-status strong,.ds-workbook-status>span:last-child{font-size:9px}
+.ds-workbook-status>div>span:last-child{font-size:11px}
+.ds-sheet-tabs button{font-size:12px}
+.ds-sheet-tabs button small{font-size:9px}
+.ds-stat-row article>span{font-size:9px}
+.ds-stat-row article small{font-size:11px}
+.ds-panel-toolbar{min-height:62px}
+.ds-view-tabs{height:62px}
+.ds-view-tabs button{font-size:12px}
+.ds-search{height:38px}
+.ds-search input{font-size:12px}
+.ds-utility-button{height:38px;font-size:11px}
+.ds-grid-caption{font-size:9px}
+.ds-grid-caption strong{font-size:11px}
+.ds-grid-foot{font-size:9px}
+.ds-field-intro>div>span{font-size:9px}
+.ds-field-intro p{font-size:12px}
+.ds-field-table th{font-size:9px}
+.ds-field-table td{font-size:12px}
+.ds-footer{font-size:9px}
+.workbook-grid-toolbar{font-size:9px}
+.workbook-grid th,.workbook-grid td{font-size:13px}
+.workbook-grid thead th{font-size:12px}
+.grid-sort-button{font-size:12px}
+.grid-column-filter input{font-size:11px}
+.workbook-grid-footer{font-size:9px}
+.workbook-audit-metrics article>span{font-size:9px}
+.workbook-audit-metrics article small{font-size:11px}
+.workbook-audit-table-wrap table{font-size:12px}
+.workbook-audit-table-wrap th{font-size:10px}
+.workbook-audit-disclaimer strong{font-size:12px}
+.workbook-audit-disclaimer p{font-size:11px}
+@media(max-width:560px){
+ .ds-card-topline,.ds-ready,.ds-section-heading>div>span,.ds-section-heading>span,.ds-tool-state,.ds-tool-card>span,.ds-footer{font-size:9px}
+ .ds-stat-row article>span{font-size:8px}
+ .ds-stat-row article small{font-size:10px}
+ .ds-workbook-status strong{font-size:8px}
+ .ds-view-tabs button{font-size:10px}
+}
