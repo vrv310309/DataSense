@@ -43,7 +43,7 @@ function coerceValue(raw, current, format, date1904) {
   return raw;
 }
 
-export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], numberFormats = {}, date1904 = false }) {
+export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], formulaCells = [], numberFormats = {}, date1904 = false }) {
   const viewportRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [filters, setFilters] = useState({});
@@ -51,6 +51,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
   const [selected, setSelected] = useState({ viewRow: 0, column: 0 });
   const [editing, setEditing] = useState(null);
   const locked = useMemo(() => new Set(lockedCells), [lockedCells]);
+  const formulas = useMemo(() => new Set(formulaCells), [formulaCells]);
 
   useEffect(() => {
     if (viewportRef.current) viewportRef.current.scrollTop = 0;
@@ -267,7 +268,8 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                             <span className={row[column] == null || row[column] === "" ? "grid-null" : ""}>
                               {formatCell(row[column], sourceIndex, columnIndex, numberFormats)}
                             </span>
-                            {locked.has(sourceIndex + ":" + columnIndex) && <small className="grid-formula-tag">fx</small>}
+                            {formulas.has(sourceIndex + ":" + columnIndex) && <small className="grid-formula-tag">fx</small>}
+                            {locked.has(sourceIndex + ":" + columnIndex) && !formulas.has(sourceIndex + ":" + columnIndex) && <small className="grid-formula-tag">LOCK</small>}
                           </>
                         )}
                       </td>
