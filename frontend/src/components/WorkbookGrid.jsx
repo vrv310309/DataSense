@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Clipboard, Filter, Pencil, Search } from "lucide-react";
+import "../workbook-grid.css";
 
 const ROW_HEIGHT = 38;
 const OVERSCAN = 8;
