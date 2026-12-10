@@ -266,7 +266,7 @@ function App() {
           <div className="ds-topbar-actions">
             <div className="ds-local-pill"><ShieldCheck size={14}/><span>LOCAL MODE</span></div>
             <button className="ds-icon-button" title="Search workbook (Ctrl+O imports a file)" onClick={() => { setPage("workbooks"); requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus()); }} disabled={!dataset}><Search size={17}/></button>
-            {uploadControl}
+            {uploadControl()}
           </div>
         </header>
 
@@ -288,7 +288,7 @@ function App() {
                   <div className="ds-import-icon"><FileSpreadsheet size={25}/></div>
                   <h2>Bring a workbook<br/>into your workspace.</h2>
                   <p>Open Excel or CSV files. Review every sheet, inspect formulas and work with the data without uploading it to a cloud service.</p>
-                  <div className="ds-import-actions">{uploadControl}<span>or drag a file into this area</span></div>
+                  <div className="ds-import-actions">{uploadControl()}<span>or drag a file into this area</span></div>
                   <div className="ds-formats"><span>XLSX</span><span>XLSM</span><span>XLS</span><span>CSV</span><kbd>CTRL + O</kbd></div>
                   {error && <div className="ds-error" role="alert">{error}</div>}
                 </div>
