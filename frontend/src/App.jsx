@@ -105,6 +105,10 @@ async function parseWorkbook(file) {
       });
       const formulaSet = new Set();
       const lockedSet = new Set();
+      const formulaInventory = [];
+      const cachedErrors = [];
+      let formulaCount = 0;
+      let cachedErrorCount = 0;
       const numberFormats = {};
       Object.keys(worksheet).forEach((address) => {
         if (address.startsWith("!")) return;
@@ -115,9 +119,32 @@ async function parseWorkbook(file) {
         if (rowIndex >= 0 && columnIndex >= 0 && cell?.z) {
           numberFormats[rowIndex + ":" + columnIndex] = cell.z;
         }
-        if (cell?.f && rowIndex >= 0 && columnIndex >= 0) {
-          formulaSet.add(rowIndex + ":" + columnIndex);
-          lockedSet.add(rowIndex + ":" + columnIndex);
+        if (cell?.f) {
+          formulaCount += 1;
+          if (formulaInventory.length < 500) {
+            formulaInventory.push({
+              cell: address,
+              formula: "=" + String(cell.f),
+              cachedValue: cell.w ?? cell.v ?? null,
+              hasCachedValue: cell.v !== undefined && cell.v !== null,
+              isCachedError: cell.t === "e",
+              formulaRange: typeof cell.F === "string" ? cell.F : null,
+            });
+          }
+          if (rowIndex >= 0 && columnIndex >= 0) {
+            formulaSet.add(rowIndex + ":" + columnIndex);
+            lockedSet.add(rowIndex + ":" + columnIndex);
+          }
+        }
+        if (cell?.t === "e") {
+          cachedErrorCount += 1;
+          if (cachedErrors.length < 100) {
+            cachedErrors.push({
+              cell: address,
+              value: cell.w ?? String(cell.v ?? "Excel error"),
+              hasFormula: Boolean(cell.f),
+            });
+          }
         }
         // SheetJS exposes array-formula ranges on cell.F. Protect every
         // populated data cell in that range, including non-anchor spill cells.
@@ -157,6 +184,11 @@ async function parseWorkbook(file) {
         columnNumbers: columns.map((_, index) => range.s.c + index + 1),
         formulaCells: Array.from(formulaSet),
         lockedCells: Array.from(lockedSet),
+        formulaCount,
+        formulaInventory,
+        formulaInventoryComplete: formulaCount <= formulaInventory.length,
+        cachedErrorCount,
+        cachedErrors,
         numberFormats, date1904,
       };
     });
