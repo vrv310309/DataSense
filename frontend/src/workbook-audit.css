@@ -1,0 +1,46 @@
+.workbook-inspector{margin:14px 0 4px;padding:15px 17px 12px;border:1px solid rgba(43,83,100,.16);border-radius:13px;background:rgba(255,255,255,.42);color:var(--blue);min-width:0}
+.workbook-inspector-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.workbook-inspector-title{display:grid;gap:5px;min-width:0}
+.workbook-kicker,.workbook-audit-section-title{font:8px var(--mono);letter-spacing:.15em;color:#8b7b55}
+.workbook-inspector-title strong{display:flex;align-items:center;gap:8px;font:600 14px/1.3 var(--serif);color:var(--blue)}
+.workbook-inspector-title strong svg{color:#9a8351}
+.workbook-inspector-title small{font:9px/1.5 var(--mono);color:#777d80}
+.workbook-audit-button{min-height:35px;display:inline-flex;align-items:center;gap:8px;padding:0 13px;border:1px solid rgba(43,83,100,.32);border-radius:999px;background:#243c4a;color:#f0e7d2;font:9px var(--mono);letter-spacing:.04em;white-space:nowrap}
+.workbook-audit-button:hover:not(:disabled){background:#345666}
+.workbook-audit-button:disabled{opacity:.55;cursor:not-allowed}
+.workbook-sheet-ribbon{display:flex;gap:5px;overflow-x:auto;padding:13px 0 3px;scrollbar-width:thin}
+.workbook-sheet-ribbon button{display:inline-flex;align-items:center;gap:7px;max-width:220px;min-height:31px;padding:0 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#64717a;font:9px var(--mono);white-space:nowrap}
+.workbook-sheet-ribbon button span{overflow:hidden;text-overflow:ellipsis}
+.workbook-sheet-ribbon button small{font-size:8px;color:#9b9b93}
+.workbook-sheet-ribbon button.active{border-color:rgba(168,143,88,.34);background:rgba(200,180,125,.15);color:#283f4c}
+.workbook-audit-note,.workbook-audit-error{display:flex;align-items:flex-start;gap:9px;margin-top:8px;padding:9px 11px;border-radius:7px;background:rgba(43,83,100,.055);font:9px/1.55 var(--mono);color:#66747a}
+.workbook-audit-note svg{flex:0 0 auto;color:#7e947b}
+.workbook-audit-error{background:rgba(179,74,74,.07);color:#8d4642}
+.workbook-audit-error svg{flex:0 0 auto}
+.workbook-audit-results{margin-top:12px;padding-top:12px;border-top:1px solid rgba(43,83,100,.13)}
+.workbook-audit-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.workbook-audit-status>span{display:flex;align-items:center;gap:7px;font:8px var(--mono);letter-spacing:.11em;color:#617d69}
+.workbook-audit-status small{font:8px var(--mono);color:#8a8b83}
+.workbook-audit-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.workbook-audit-metrics article{display:grid;gap:5px;padding:11px 12px;border-left:1px solid rgba(43,83,100,.23);background:rgba(255,255,255,.33)}
+.workbook-audit-metrics article>span{font:7px var(--mono);letter-spacing:.12em;color:#858477}
+.workbook-audit-metrics article strong{font:400 25px/1 var(--serif);color:#2b5364}
+.workbook-audit-metrics article small{font:8px var(--mono);color:#888b84}
+.workbook-audit-sheets{margin-top:17px;min-width:0}
+.workbook-audit-section-title{display:flex;justify-content:space-between;margin-bottom:8px}
+.workbook-audit-section-title span{color:#9a9a8e;letter-spacing:.04em}
+.workbook-audit-table-wrap{overflow:auto;max-height:245px;border:1px solid rgba(43,83,100,.12);border-radius:6px}
+.workbook-audit-table-wrap table{width:100%;border-collapse:collapse;font:9px var(--mono);white-space:nowrap}
+.workbook-audit-table-wrap th{position:sticky;top:0;background:#e8e2d5;color:#758087;text-align:left;font-size:7px;letter-spacing:.11em}
+.workbook-audit-table-wrap th,.workbook-audit-table-wrap td{padding:9px 11px;border-bottom:1px solid rgba(43,83,100,.09)}
+.workbook-audit-table-wrap td{color:#42545d}
+.workbook-audit-table-wrap code{color:#8a7042}
+.workbook-audit-table-wrap .formula-code{max-width:520px;display:block;overflow:hidden;text-overflow:ellipsis}
+.workbook-audit-disclaimer{display:flex;gap:9px;margin-top:13px;padding:11px;border:1px solid rgba(179,135,72,.22);border-radius:7px;background:rgba(200,180,125,.09);color:#716345}
+.workbook-audit-disclaimer>svg{flex:0 0 auto;margin-top:1px}
+.workbook-audit-disclaimer strong{font:600 10px var(--mono)}
+.workbook-audit-disclaimer p{margin:5px 0 0;font:8px/1.6 var(--mono);color:#81775f}
+.spin{animation:workbook-spin 1.2s linear infinite}
+@keyframes workbook-spin{to{transform:rotate(360deg)}}
+@media(max-width:700px){.workbook-inspector{padding:12px}.workbook-inspector-head{align-items:flex-start;flex-direction:column}.workbook-audit-button{min-height:32px}.workbook-audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workbook-audit-status{align-items:flex-start;flex-direction:column}.workbook-audit-table-wrap{max-height:210px}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
