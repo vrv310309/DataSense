@@ -83,6 +83,7 @@ function ObservatoryScene() {
 }
 
 function parseFile(file) {
+  if(file.size>30*1024*1024) return Promise.reject(new Error("This first preview supports files up to 30 MiB. Larger-workbook streaming is a later workbench milestone."));
   const ext=file.name.split(".").pop().toLowerCase();
   if(ext==="csv") return new Promise((resolve,reject)=>Papa.parse(file,{header:true,dynamicTyping:true,skipEmptyLines:true,complete:r=>r.errors.length?reject(new Error(r.errors[0].message)):resolve({sheets:[{name:"Data",rows:r.data}]}),error:reject}));
   if(["xlsx","xls","xlsm","xltx","xltm"].includes(ext)) return file.arrayBuffer().then(buffer=>{
@@ -113,7 +114,7 @@ export default function App(){
     <header className="topbar">
       <a className="wordmark" href="#top" aria-label="DataSense home"><span className="brand-mark"><i/><b/></span><span className="wordmark-type">data<span>sense</span><small>THE DATA OBSERVATORY</small></span></a>
       <nav className="desktop-nav"><a href="#experience">Experience</a><a href="#workspace">Workspace</a><a href="#chapters">The method</a></nav>
-      <div className="topbar-actions"><span className="privacy-note"><i/> LOCAL-FIRST PREVIEW</span><a className="capsule capsule-ink capsule-small" href="#workspace">Open workspace <ArrowUpRight size={14}/></a></div>
+      <div className="topbar-actions"><span className="privacy-note"><i/> LOCAL-FIRST WORKBENCH</span><a className="capsule capsule-ink capsule-small" href="#workspace">Open workspace <ArrowUpRight size={14}/></a></div>
       <button className="mobile-menu" aria-label="Jump to workspace" onClick={()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"})}><Menu size={19}/></button>
     </header>
     <main id="top">
@@ -147,7 +148,7 @@ export default function App(){
       <section className="workspace-section" id="workspace">
         <div className="workspace-heading"><div><div className="eyebrow light-eyebrow"><span className="eyebrow-rule"/> THE WORKING OBSERVATORY / 01</div><h2>Bring the evidence<br/><em>into focus.</em></h2></div><p>Open a CSV or Excel workbook to preview every sheet and inspect workbook structure locally. Your original file remains untouched.</p></div>
         {!dataset?<div className="upload-layout">
-          <div className="upload-intro"><span className="upload-index">01 / BEGIN WITH A DATASET</span><h3>Every good discovery<br/>starts with a closer look.</h3><p>Choose a local file. DataSense will read every sheet in this browser. Run the local engine for formula and workbook diagnostics.</p><div className="supported-formats"><span>CSV</span><span>XLSX</span><span>XLS</span><span>LOCAL PROCESSING</span></div></div>
+          <div className="upload-intro"><span className="upload-index">01 / BEGIN WITH A DATASET</span><h3>Every good discovery<br/>starts with a closer look.</h3><p>Choose a local file. DataSense will read every sheet in this browser. Run the local engine for formula and workbook diagnostics.</p><div className="supported-formats"><span>CSV</span><span>XLSX</span><span>XLS</span><span>XLSM</span><span>LOCAL PROCESSING</span></div></div>
           <div className="upload-card" onDragOver={e=>e.preventDefault()} onDrop={drop}>
             <div className="upload-card-top"><span>DATA INTAKE / 001</span><span><i/> READY</span></div><div className="upload-emblem"><UploadCloud size={26} strokeWidth={1.35}/></div><h3>{busy?"Reading your file…":"Place your dataset here."}</h3><p>Drag and drop, or choose a file from your device.</p><button className="capsule capsule-ink" onClick={()=>inputRef.current?.click()} disabled={busy}>{busy?"Reading file…":"Choose a file"} <FileUp size={15}/></button><div className="upload-or"><span/> OR <span/></div><button className="sample-link" onClick={loadSample}>Explore the sample dataset <ArrowUpRight size={14}/></button><input ref={inputRef} type="file" accept=".csv,.xlsx,.xls,.xlsm,.xltx,.xltm" hidden onChange={e=>handleFile(e.target.files?.[0])}/>{error&&<div className="error-message" role="alert">{error}</div>}<div className="upload-card-foot"><span>PRIVATE BY DESIGN</span><span>NO CLOUD UPLOAD</span></div>
           </div>
