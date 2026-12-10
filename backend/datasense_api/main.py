@@ -67,3 +67,5 @@ async def inspect_uploaded_workbook(file: UploadFile = File(...)) -> dict[str, o
             status_code=422,
             detail="The workbook could not be inspected. Check that it is a valid, supported file.",
         ) from exc
+
+# workbook export endpoint follows
