@@ -656,7 +656,7 @@ function App() {
                     {tab === "diagnostics" && (
                       <div className="ds-diagnostics-view">
                         <div className="ds-field-intro"><div><span>WORKBOOK INTEGRITY</span><h2>Inspect the structure.</h2></div><p>The local engine scans workbook metadata and formula cells. It does not calculate formulas or alter the source file.</p></div>
-                        <WorkbookAuditPanel file={dataset.sourceFile} sheets={dataset.sheets} activeSheet={activeSheet} onSelectSheet={selectSheet}/>
+                        <WorkbookAuditPanel file={dataset.sourceFile} sheets={dataset.sheets} activeSheet={activeSheet} onSelectSheet={selectSheet} formulaInventory={currentSheet?.formulaInventory || []} formulaCount={currentSheet?.formulaCount || 0} formulaInventoryComplete={currentSheet?.formulaInventoryComplete ?? true} cachedErrors={currentSheet?.cachedErrors || []} cachedErrorCount={currentSheet?.cachedErrorCount || 0}/>
                       </div>
                     )}
                   </div>
