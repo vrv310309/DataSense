@@ -163,72 +163,142 @@ def _validate_value(value: Any, index: int) -> None:
 
 
 def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[str, Any]]) -> bytes:
-    root = ET.fromstring(worksheet_xml)
-    sheet_data = root.find(f"{{{MAIN_NS}}}sheetData")
-    if sheet_data is None:
+    """Patch worksheet cell fragments without reserializing its namespace map."""
+    from xml.sax.saxutils import escape
+
+    xml = worksheet_xml.decode("utf-8")
+    root_match = re.search(r"<(?:(?P<prefix>[A-Za-z_][\w.-]*):)?worksheet\b", xml)
+    if root_match is None:
+        raise WorkbookEditError(f"Worksheet '{sheet_name}' has an invalid XML root.")
+    prefix = (root_match.group("prefix") + ":") if root_match.group("prefix") else ""
+    sheet_data_open = re.search(r"<" + re.escape(prefix) + r"sheetData\b[^>]*>", xml)
+    if sheet_data_open is None:
         raise WorkbookEditError(f"Worksheet '{sheet_name}' has no editable sheet data.")
+    sheet_data_close_tag = "</" + prefix + "sheetData>"
+    if xml.find(sheet_data_close_tag, sheet_data_open.end()) < 0 and not sheet_data_open.group(0).rstrip().endswith("/>"):
+        raise WorkbookEditError(f"Worksheet '{sheet_name}' has an incomplete sheet data section.")
 
-    rows = {
-        int(row.attrib["r"]): row
-        for row in sheet_data.findall(f"{{{MAIN_NS}}}row")
-        if row.attrib.get("r", "").isdigit()
-    }
-    for change in changes:
-        cell_ref = change["cell"]
-        row_number, column_number = coordinate_to_tuple(cell_ref)
-        row_node = rows.get(row_number)
-        if row_node is None:
-            row_node = ET.Element(f"{{{MAIN_NS}}}row", {"r": str(row_number)})
-            row_items = list(sheet_data.findall(f"{{{MAIN_NS}}}row"))
-            insert_at = next(
-                (i for i, item in enumerate(row_items)
-                 if int(item.attrib.get("r", "0")) > row_number),
-                len(row_items),
-            )
-            sheet_data.insert(insert_at, row_node)
-            rows[row_number] = row_node
-
-        cell_node = next(
-            (
-                item for item in row_node.findall(f"{{{MAIN_NS}}}c")
-                if item.attrib.get("r", "").upper() == cell_ref
-            ),
-            None,
-        )
-        if cell_node is None:
-            cell_node = ET.Element(f"{{{MAIN_NS}}}c", {"r": cell_ref})
-            cell_items = list(row_node.findall(f"{{{MAIN_NS}}}c"))
-            insert_at = next(
-                (i for i, item in enumerate(cell_items)
-                 if column_index_from_string(re.sub(r"[0-9]", "", item.attrib.get("r", "A1"))) > column_number),
-                len(cell_items),
-            )
-            row_node.insert(insert_at, cell_node)
-
-        if cell_node.find(f"{{{MAIN_NS}}}f") is not None:
-            raise WorkbookEditError(
-                f"Formula cell {sheet_name}!{cell_ref} is protected. "
-                "Edit an input cell instead of overwriting a formula."
-            )
-
-        # Retain cell address and style metadata; replace only its value payload.
-        for child in list(cell_node):
-            cell_node.remove(child)
-        cell_node.attrib.pop("t", None)
-        value = change["value"]
+    def cell_payload(value: Any) -> tuple[str, str]:
         if value is None:
-            continue
+            return "", ""
         if isinstance(value, str):
-            cell_node.set("t", "inlineStr")
-            inline = ET.SubElement(cell_node, f"{{{MAIN_NS}}}is")
-            text_node = ET.SubElement(inline, f"{{{MAIN_NS}}}t")
-            if value[:1].isspace() or value[-1:].isspace():
-                text_node.set(f"{{{XML_NS}}}space", "preserve")
-            text_node.text = value
-        elif isinstance(value, bool):
-            cell_node.set("t", "b")
-            ET.SubElement(cell_node, f"{{{MAIN_NS}}}v").text = "1" if value else "0"
-        else:
-            ET.SubElement(cell_node, f"{{{MAIN_NS}}}v").text = str(value)
+            preserve = ' xml:space="preserve"' if value[:1].isspace() or value[-1:].isspace() else ""
+            return ' t="inlineStr"', f"<{prefix}is><{prefix}t{preserve}>{escape(value)}</{prefix}t></{prefix}is>"
+        if isinstance(value, bool):
+            return ' t="b"', f"<{prefix}v>{'1' if value else '0'}</{prefix}v>"
+        return "", f"<{prefix}v>{value}</{prefix}v>"
 
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    def update_row(source_xml: str, row_number: int, cell_ref: str, value: Any) -> str:
+        row_pattern = re.compile(
+            r"<" + re.escape(prefix) + r"row\b(?=[^>]*\br\s*=\s*['\"]"
+            + str(row_number) + r"['\"])[^>]*>"
+        )
+        row_match = row_pattern.search(source_xml)
+        new_type, new_payload = cell_payload(value)
+
+        if row_match is None:
+            # Create a missing row inside sheetData, keeping ascending row order.
+            data_match = re.search(r"<" + re.escape(prefix) + r"sheetData\b[^>]*>", source_xml)
+            if data_match is None:
+                raise WorkbookEditError(f"Worksheet '{sheet_name}' has no sheet data.")
+            data_tag = data_match.group(0)
+            if data_tag.rstrip().endswith("/>"):
+                expanded_tag = re.sub(r"/\s*>$", ">", data_tag)
+                row_xml = (
+                    f'<{prefix}row r="{row_number}"><{prefix}c r="{cell_ref}"{new_type}>'
+                    f"{new_payload}</{prefix}c></{prefix}row>"
+                )
+                return source_xml[:data_match.start()] + expanded_tag + row_xml + sheet_data_close_tag + source_xml[data_match.end():]
+            data_close = source_xml.find(sheet_data_close_tag, data_match.end())
+            if data_close < 0:
+                raise WorkbookEditError(f"Worksheet '{sheet_name}' has an incomplete sheet data section.")
+            rows = re.compile(
+                r"<" + re.escape(prefix) + r"row\b(?=[^>]*\br\s*=\s*['\"](\d+)['\"])[^>]*>"
+            )
+            insert_at = data_close
+            for candidate in rows.finditer(source_xml, data_match.end(), data_close):
+                if int(candidate.group(1)) > row_number:
+                    insert_at = candidate.start()
+                    break
+            row_xml = (
+                f'<{prefix}row r="{row_number}"><{prefix}c r="{cell_ref}"{new_type}>'
+                f"{new_payload}</{prefix}c></{prefix}row>"
+            )
+            return source_xml[:insert_at] + row_xml + source_xml[insert_at:]
+
+        open_tag = row_match.group(0)
+        row_self_closing = open_tag.rstrip().endswith("/>")
+        if row_self_closing:
+            row_body = ""
+            row_close_end = row_match.end()
+            close_tag = ""
+            open_tag = re.sub(r"/\s*>$", ">", open_tag)
+        else:
+            close_tag = "</" + prefix + "row>"
+            row_close_start = source_xml.find(close_tag, row_match.end())
+            if row_close_start < 0:
+                raise WorkbookEditError(f"Worksheet '{sheet_name}' has an incomplete row.")
+            row_body = source_xml[row_match.end():row_close_start]
+            row_close_end = row_close_start + len(close_tag)
+
+        cell_pattern = re.compile(
+            r"<" + re.escape(prefix) + r"c\b(?=[^>]*\br\s*=\s*['\"]"
+            + re.escape(cell_ref) + r"['\"])[^>]*>",
+            re.IGNORECASE,
+        )
+        cell_match = cell_pattern.search(row_body)
+        if cell_match is not None:
+            cell_open = cell_match.group(0)
+            cell_self_closing = cell_open.rstrip().endswith("/>")
+            if cell_self_closing:
+                cell_body = ""
+                cell_end = cell_match.end()
+            else:
+                cell_close = "</" + prefix + "c>"
+                cell_body_end = row_body.find(cell_close, cell_match.end())
+                if cell_body_end < 0:
+                    raise WorkbookEditError(f"Cell {sheet_name}!{cell_ref} has invalid XML.")
+                cell_body = row_body[cell_match.end():cell_body_end]
+                cell_end = cell_body_end + len(cell_close)
+
+            if re.search(r"<" + re.escape(prefix) + r"f(?:\s|>)", cell_body):
+                raise WorkbookEditError(
+                    f"Formula cell {sheet_name}!{cell_ref} is protected. "
+                    "Edit an input cell instead of overwriting a formula."
+                )
+
+            extension = re.search(
+                r"<" + re.escape(prefix) + r"extLst\b.*?</" + re.escape(prefix) + r"extLst\s*>",
+                cell_body,
+                re.DOTALL,
+            )
+            extension_xml = extension.group(0) if extension else ""
+            clean_open = re.sub(r"\s+t\s*=\s*(?:\"[^\"]*\"|'[^']*')", "", cell_open)
+            clean_open = re.sub(r"/\s*>$", ">", clean_open)
+            clean_open = clean_open[:-1] + new_type + ">"
+            new_cell = clean_open + new_payload + extension_xml + "</" + prefix + "c>"
+            row_body = row_body[:cell_match.start()] + new_cell + row_body[cell_end:]
+        else:
+            new_cell = (
+                f'<{prefix}c r="{cell_ref}"{new_type}>{new_payload}</{prefix}c>'
+            )
+            next_cell = re.compile(
+                r"<" + re.escape(prefix) + r"c\b(?=[^>]*\br\s*=\s*['\"]([A-Z]+)"
+                + str(row_number) + r"['\"])[^>]*>"
+            )
+            insert_at = len(row_body)
+            for candidate in next_cell.finditer(row_body):
+                candidate_column = column_index_from_string(candidate.group(1))
+                if candidate_column > coordinate_to_tuple(cell_ref)[1]:
+                    insert_at = candidate.start()
+                    break
+            row_body = row_body[:insert_at] + new_cell + row_body[insert_at:]
+
+        new_row = open_tag + row_body + close_tag
+        return source_xml[:row_match.start()] + new_row + source_xml[row_close_end:]
+
+    for change in changes:
+        row_number, _ = coordinate_to_tuple(change["cell"])
+        xml = update_row(xml, row_number, change["cell"], change["value"])
+
+    return xml.encode("utf-8")
