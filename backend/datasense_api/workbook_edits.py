@@ -66,8 +66,9 @@ def apply_workbook_edits(filename: str, content: bytes, changes: list[dict[str, 
             if WORKBOOK_PART not in names or WORKBOOK_RELS_PART not in names:
                 raise WorkbookEditError("The Excel package is missing its workbook definition.")
 
+            workbook_xml = _mark_recalculate_on_open(archive.read(WORKBOOK_PART))
             sheet_parts = _worksheet_parts(
-                archive.read(WORKBOOK_PART), archive.read(WORKBOOK_RELS_PART), names
+                workbook_xml, archive.read(WORKBOOK_RELS_PART), names
             )
             grouped: dict[str, list[dict[str, Any]]] = {}
             seen: set[tuple[str, str]] = set()
@@ -90,7 +91,7 @@ def apply_workbook_edits(filename: str, content: bytes, changes: list[dict[str, 
                     {"cell": cell_ref.upper(), "value": change.get("value")}
                 )
 
-            edited_parts: dict[str, bytes] = {}
+            edited_parts: dict[str, bytes] = {WORKBOOK_PART: workbook_xml}
             for sheet_name, sheet_changes in grouped.items():
                 part = sheet_parts[sheet_name]
                 edited_parts[part] = _edit_worksheet(
@@ -111,6 +112,39 @@ def apply_workbook_edits(filename: str, content: bytes, changes: list[dict[str, 
         ) from exc
 
     return output.getvalue()
+
+
+
+def _mark_recalculate_on_open(workbook_xml: bytes) -> bytes:
+    """Ask Excel-compatible applications to refresh cached formula values on open.
+
+    DataSense does not evaluate formulas. Preserve calcMode and other workbook
+    settings, setting only the fullCalcOnLoad and forceFullCalc flags.
+    """
+    xml = workbook_xml.decode("utf-8")
+    root = re.search(r"<(?:(?P<prefix>[A-Za-z_][\w.-]*):)?workbook\b", xml)
+    if root is None:
+        raise WorkbookEditError("The workbook definition has an invalid XML root.")
+    prefix = (root.group("prefix") + ":") if root.group("prefix") else ""
+    match = re.search(r"<" + re.escape(prefix) + r"calcPr\b[^>]*>", xml)
+    if match:
+        tag = match.group(0)
+        for name in ("fullCalcOnLoad", "forceFullCalc"):
+            attribute = re.search(r"\b" + name + r"\s*=\s*(['\"])(.*?)\1", tag)
+            if attribute:
+                tag = tag[:attribute.start()] + f'{name}="1"' + tag[attribute.end():]
+            elif tag.rstrip().endswith("/>"):
+                tag = tag.rstrip()[:-2] + f' {name}="1"/>'
+            else:
+                tag = tag[:-1] + f' {name}="1">'
+        return (xml[:match.start()] + tag + xml[match.end():]).encode("utf-8")
+
+    closing = "</" + prefix + "workbook>"
+    position = xml.rfind(closing)
+    if position < 0:
+        raise WorkbookEditError("The workbook definition is incomplete.")
+    calc_tag = f'<{prefix}calcPr fullCalcOnLoad="1" forceFullCalc="1"/>'
+    return (xml[:position] + calc_tag + xml[position:]).encode("utf-8")
 
 
 def _worksheet_parts(workbook_xml: bytes, rels_xml: bytes, archive_names: set[str]) -> dict[str, str]:
