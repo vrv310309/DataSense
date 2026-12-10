@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
-import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Check, Database, Download, FileSpreadsheet, FileUp, Layers3, Menu, Search, Sparkles, Table2, UploadCloud, X, RotateCcw } from "lucide-react";
+import { Activity, ArrowUpRight, Check, Database, Download, FileSpreadsheet, FileUp, Layers3, Menu, Search, Sparkles, Table2, UploadCloud, X, RotateCcw } from "lucide-react";
+import PhoenixJourney from "./PhoenixJourney.jsx";
 
 const sampleRows = [
   { date:"2026-01-03", region:"West", product:"Studio", revenue:18400, units:42, satisfaction:4.6 },
@@ -20,66 +19,6 @@ const sampleRows = [
   { date:"2026-01-14", region:"East", product:"Core", revenue:17600, units:43, satisfaction:4.5 },
 ];
 
-function ObservatoryScene() {
-  const hostRef = useRef(null);
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#0b1020");
-    scene.fog = new THREE.Fog("#0b1020", 13, 30);
-    const camera = new THREE.PerspectiveCamera(38, 1, .1, 90);
-    camera.position.set(0, 8.8, 27.5);
-    camera.lookAt(0, 7.8, 0);
-    const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false, powerPreference:"low-power" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    host.appendChild(renderer.domElement);
-
-    scene.add(new THREE.HemisphereLight(0xe5dfd0, 0x11192d, 1.35));
-    const key = new THREE.DirectionalLight(0xe7d3a4, 4.2);
-    key.position.set(-7, 19, 11);
-    scene.add(key);
-    const fill = new THREE.PointLight(0x7185ad, 16, 24, 2);
-    fill.position.set(8, 10, -8);
-    scene.add(fill);
-    const oculusLight = new THREE.PointLight(0xd9c18d, 34, 24, 2);
-    oculusLight.position.set(0, 17.2, 0);
-    scene.add(oculusLight);
-
-    let loaded = false;
-    const loader = new GLTFLoader();
-    loader.load("/models/grand-observatory.glb", (gltf) => {
-      gltf.scene.traverse((object) => {
-        if (!object.isMesh) return;
-        object.castShadow = true;
-        object.receiveShadow = true;
-        if (object.material) {
-          object.material.envMapIntensity = 0.7;
-          object.material.needsUpdate = true;
-        }
-      });
-      scene.add(gltf.scene);
-      loaded = true;
-      host.dataset.modelState = "ready";
-    }, undefined, () => {
-      host.dataset.modelState = "unavailable";
-    });
-
-    let frame=0, pointer=0, target=0;
-    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.fov=w<620?44:38;camera.position.z=w<620?32:27.5;camera.updateProjectionMatrix();renderer.setSize(w,h);};
-    const onPointer=e=>{const rect=host.getBoundingClientRect();pointer=((e.clientX-rect.left)/Math.max(rect.width,1)-.5)*.12;};
-    host.addEventListener("pointermove",onPointer);window.addEventListener("resize",resize);
-    const observer=new ResizeObserver(resize);observer.observe(host);
-    const animate=()=>{frame=requestAnimationFrame(animate);if(!reduced){target+=(pointer-target)*.025;scene.rotation.y=target+Math.sin(performance.now()*.00012)*.009;if(loaded)oculusLight.intensity=34+Math.sin(performance.now()*.0005)*1.8;}renderer.render(scene,camera);};
-    resize();animate();
-    return ()=>{cancelAnimationFrame(frame);observer.disconnect();host.removeEventListener("pointermove",onPointer);window.removeEventListener("resize",resize);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});renderer.dispose();renderer.domElement.remove();};
-  },[]);
-  return <div className="observatory-canvas" ref={hostRef} role="img" aria-label="Forma-generated 3D observatory interior with circular rotunda, radial columns, oculus and monumental entrance" />;
-}
 
 function parseFile(file) {
   const ext=file.name.split(".").pop().toLowerCase();
@@ -111,33 +50,7 @@ export default function App(){
       <button className="mobile-menu" aria-label="Jump to workspace" onClick={()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"})}><Menu size={19}/></button>
     </header>
     <main id="top">
-      <section className="hero-section" id="experience">
-        <div className="hero-grid">
-          <div className="hero-copy">
-            <div className="eyebrow"><span className="eyebrow-rule"/> A PLACE FOR CLEARER THINKING <span className="eyebrow-number">01 / 04</span></div>
-            <h1>Look closer.<br/><em>Find what matters.</em></h1>
-            <p className="hero-lede">A considered space to prepare, explore and understand your data. Start with the evidence. Follow the signal. Leave with a clearer view.</p>
-            <div className="hero-actions"><a className="capsule capsule-gold" href="#workspace">Enter the observatory <ArrowUpRight size={16}/></a><button className="capsule capsule-glass" onClick={loadSample}>Explore a sample <ArrowDownRight size={15}/></button></div>
-            <div className="hero-assurance"><span><Check size={12}/></span> YOUR FILE STAYS IN THIS BROWSER <i/> NO CLOUD UPLOAD IN THIS PREVIEW</div>
-          </div>
-          <div className="hero-visual">
-            <div className="visual-topline"><span>FIG. 01 — THE GRAND OBSERVATORY</span><span>DATA / IN PERSPECTIVE</span></div>
-            <ObservatoryScene/>
-            <div className="scene-coordinate">23° 01' N <b>·</b> 72° 34' E</div>
-            <div className="scene-caption"><span>THE ROTUNDA</span><span>01 — 04</span></div>
-            <div className="scene-index"><strong>DS</strong><small>OBSERVE<br/>WITH INTENT</small></div>
-          </div>
-        </div>
-        <div className="hero-bottomline"><span>AN EXHIBITION OF EVIDENCE, PATTERN & PERSPECTIVE</span><a href="#workspace">SCROLL TO EXPLORE <ArrowDownRight size={13}/></a><span>EST. MMXXVI</span></div>
-      </section>
-      <section className="method-strip">
-        <div className="strip-heading"><span>THE OBSERVATORY METHOD</span><span>01 — 03</span></div>
-        <div className="method-steps">
-          <article><span>01</span><div><h2>Observe</h2><p>Begin with the shape of the evidence.</p></div><Search size={19}/></article>
-          <article><span>02</span><div><h2>Interpret</h2><p>Look for relationships, gaps and context.</p></div><Activity size={19}/></article>
-          <article><span>03</span><div><h2>Understand</h2><p>Turn what you find into a clearer next step.</p></div><Sparkles size={19}/></article>
-        </div>
-      </section>
+      <PhoenixJourney />
       <section className="workspace-section" id="workspace">
         <div className="workspace-heading"><div><div className="eyebrow light-eyebrow"><span className="eyebrow-rule"/> THE WORKING OBSERVATORY / 01</div><h2>Bring the evidence<br/><em>into focus.</em></h2></div><p>Open a CSV or Excel file, or use the sample to explore the current browser-based preview. Your original file remains untouched.</p></div>
         {!dataset?<div className="upload-layout">
