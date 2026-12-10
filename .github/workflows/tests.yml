@@ -24,7 +24,7 @@ jobs:
       - name: Run analytics tests
         run: pytest -q
       - name: Compile Python files
-        run: python -m compileall -q app.py datasense tests
+        run: python -m compileall -q app.py datasense backend tests
 
   frontend-build:
     runs-on: ubuntu-latest
