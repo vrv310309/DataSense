@@ -16,7 +16,7 @@ function formatCell(value, rowIndex, columnIndex, numberFormats) {
   return String(value);
 }
 
-function coerceValue(raw, current, format) {
+function coerceValue(raw, current, format, date1904) {
   const text = String(raw);
   if (text === "") return null;
   const cleanFormat = String(format || "").split(";")[0]
@@ -27,7 +27,7 @@ function coerceValue(raw, current, format) {
   if (looksLikeDate && /^\d{4}-\d{2}-\d{2}$/.test(text.trim())) {
     const date = new Date(text.trim() + "T00:00:00Z");
     if (!Number.isNaN(date.getTime())) {
-      return (date.getTime() - Date.UTC(1899, 11, 30)) / 86400000;
+      return (date.getTime() - (date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30))) / 86400000;
     }
   }
   const hasNumericMask = /[0#?]/.test(cleanFormat) && !looksLikeDate;
@@ -43,7 +43,7 @@ function coerceValue(raw, current, format) {
   return raw;
 }
 
-export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], numberFormats = {} }) {
+export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], numberFormats = {}, date1904 = false }) {
   const viewportRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [filters, setFilters] = useState({});
@@ -120,7 +120,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
     onBulkChange?.([{
       rowIndex: entry.sourceIndex,
       column: columnName,
-      value: coerceValue(rawValue, entry.row[columnName], numberFormats[entry.sourceIndex + ":" + column]),
+      value: coerceValue(rawValue, entry.row[columnName], numberFormats[entry.sourceIndex + ":" + column], date1904),
     }]);
     setEditing(null);
   }
@@ -147,7 +147,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
         changes.push({
           rowIndex: entry.sourceIndex,
           column: columnName,
-          value: coerceValue(value, entry.row[columnName], numberFormats[entry.sourceIndex + ":" + (selected.column + columnOffset)]),
+          value: coerceValue(value, entry.row[columnName], numberFormats[entry.sourceIndex + ":" + (selected.column + columnOffset)], date1904),
         });
       });
     });
