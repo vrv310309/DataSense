@@ -16,11 +16,27 @@ function formatCell(value, rowIndex, columnIndex, numberFormats) {
   return String(value);
 }
 
-function coerceValue(raw, current) {
-  if (raw === "") return null;
-  if (typeof current === "number" && Number.isFinite(Number(raw))) return Number(raw);
+function coerceValue(raw, current, format) {
+  const text = String(raw);
+  if (text === "") return null;
+  const cleanFormat = String(format || "").split(";")[0]
+    .replace(/"[^"]*"/g, "")
+    .replace(/\\./g, "")
+    .replace(/\[[^\]]*\]/g, "");
+  const looksLikeDate = Boolean(format && XLSX.SSF.is_date(format));
+  if (looksLikeDate && /^\d{4}-\d{2}-\d{2}$/.test(text.trim())) {
+    const date = new Date(text.trim() + "T00:00:00Z");
+    if (!Number.isNaN(date.getTime())) {
+      return (date.getTime() - Date.UTC(1899, 11, 30)) / 86400000;
+    }
+  }
+  const hasNumericMask = /[0#?]/.test(cleanFormat) && !looksLikeDate;
+  if ((typeof current === "number" || (current == null && hasNumericMask)) && text.trim() !== "") {
+    const numeric = Number(text.replace(/,/g, "").trim());
+    if (Number.isFinite(numeric)) return numeric;
+  }
   if (typeof current === "boolean") {
-    const value = String(raw).trim().toLowerCase();
+    const value = text.trim().toLowerCase();
     if (["true", "1", "yes"].includes(value)) return true;
     if (["false", "0", "no"].includes(value)) return false;
   }
@@ -104,7 +120,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
     onBulkChange?.([{
       rowIndex: entry.sourceIndex,
       column: columnName,
-      value: coerceValue(rawValue, entry.row[columnName]),
+      value: coerceValue(rawValue, entry.row[columnName], numberFormats[entry.sourceIndex + ":" + column]),
     }]);
     setEditing(null);
   }
@@ -131,7 +147,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
         changes.push({
           rowIndex: entry.sourceIndex,
           column: columnName,
-          value: coerceValue(value, entry.row[columnName]),
+          value: coerceValue(value, entry.row[columnName], numberFormats[entry.sourceIndex + ":" + (selected.column + columnOffset)]),
         });
       });
     });
@@ -246,11 +262,13 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                               if (event.key === "Escape") { event.currentTarget.dataset.cancel = "true"; setEditing(null); }
                             }}
                           />
-                        ) : row[column] == null || row[column] === "" ? (
-                          <span className="grid-null">—</span>
                         ) : (
-                          <span>{formatCell(row[column], sourceIndex, columnIndex, numberFormats)}</span>
-                          {locked.has(sourceIndex + ":" + columnIndex) && <small className="grid-formula-tag">fx</small>}
+                          <>
+                            <span className={row[column] == null || row[column] === "" ? "grid-null" : ""}>
+                              {formatCell(row[column], sourceIndex, columnIndex, numberFormats)}
+                            </span>
+                            {locked.has(sourceIndex + ":" + columnIndex) && <small className="grid-formula-tag">fx</small>}
+                          </>
                         )}
                       </td>
                     );
