@@ -148,3 +148,40 @@ def test_rejects_duplicate_cell_changes() -> None:
 def test_unsupported_legacy_xls_is_rejected() -> None:
     with pytest.raises(WorkbookEditError, match="supports XLSX, XLSM, XLTX and XLTM"):
         apply_workbook_edits("legacy.xls", b"not an xlsx", [])
+
+
+def test_protects_array_formula_ranges_and_merged_cell_interiors() -> None:
+    workbook = load_workbook(BytesIO(make_workbook()))
+    workbook["Model"].merge_cells("D4:E4")
+    output = BytesIO()
+    workbook.save(output)
+    workbook.close()
+
+    package = BytesIO()
+    with zipfile.ZipFile(BytesIO(output.getvalue()), "r") as source, zipfile.ZipFile(package, "w") as target:
+        for info in source.infolist():
+            payload = source.read(info.filename)
+            if info.filename == "xl/worksheets/sheet1.xml":
+                xml = payload.decode("utf-8")
+                xml = xml.replace(
+                    "<f>SUM(A2:B2)</f>",
+                    '<f t="array" ref="C2:C3">SUM(A2:B2)</f>',
+                    1,
+                )
+                payload = xml.encode("utf-8")
+            target.writestr(info, payload)
+    content = package.getvalue()
+
+    with pytest.raises(WorkbookEditError, match="array/shared formula range"):
+        apply_workbook_edits(
+            "financial-model.xlsx",
+            content,
+            [{"sheet": "Model", "cell": "C3", "value": 7}],
+        )
+
+    with pytest.raises(WorkbookEditError, match="part of a merged range"):
+        apply_workbook_edits(
+            "financial-model.xlsx",
+            content,
+            [{"sheet": "Model", "cell": "E4", "value": "Merged interior"}],
+        )
