@@ -91,6 +91,7 @@ async function parseWorkbook(file) {
   if (["xlsx", "xls", "xlsm", "xltx", "xltm"].includes(extension)) {
     const buffer = await file.arrayBuffer();
     const workbook = XLSX.read(buffer, { type: "array", cellDates: false, bookVBA: extension === "xlsm", cellFormula: true });
+    const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
     return workbook.SheetNames.map((name) => {
       const worksheet = workbook.Sheets[name];
       const range = worksheet["!ref"] ? XLSX.utils.decode_range(worksheet["!ref"]) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
@@ -121,7 +122,7 @@ async function parseWorkbook(file) {
         name, rows, columns, format: extension,
         rowNumbers: rows.map((_, index) => range.s.r + index + 2),
         columnNumbers: columns.map((_, index) => range.s.c + index + 1),
-        formulaCells, numberFormats,
+        formulaCells, numberFormats, date1904,
       };
     });
   }
@@ -527,7 +528,7 @@ function App() {
                   </div>
 
                   <div className="ds-workbook-status">
-                    <div><span className="ds-status-dot"/><strong>OPEN IN LOCAL SESSION</strong><span>Edits are held in this session and have not changed the original file.</span></div>
+                    <div><span className="ds-status-dot"/><strong>OPEN IN LOCAL SESSION</strong><span>{dataset.edits?.length || 0} pending cell edits · original file remains unchanged.</span></div>
                     <span>{activeSheet.toUpperCase()}</span>
                   </div>
 
@@ -563,7 +564,7 @@ function App() {
                     {tab === "grid" && (
                       <>
                         <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
-                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}}/>
+                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false}/>
                         <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>VIRTUALIZED GRID / SOURCE PRESERVED</span></div>
                       </>
                     )}
