@@ -5,7 +5,7 @@ import {
   Activity, ArrowRight, BarChart3, Check, Download,
   FileCheck2, FileSpreadsheet, FileUp, FolderOpen, LayoutDashboard,
   Search, ShieldCheck, Table2, X, Menu, ArrowUpRight, Database,
-  Filter, Layers3, LockKeyhole,
+  Filter, Layers3, LockKeyhole, Undo2, Redo2, Save,
 } from "lucide-react";
 import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
@@ -85,16 +85,16 @@ async function parseWorkbook(file) {
       name: "Data", rows, columns, format: "csv",
       rowNumbers: rows.map((_, index) => index + 2),
       columnNumbers: columns.map((_, index) => index + 1),
-      formulaCells: [],
+      formulaCells: [], numberFormats: {},
     }];
   }
   if (["xlsx", "xls", "xlsm", "xltx", "xltm"].includes(extension)) {
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: "array", cellDates: true, bookVBA: extension === "xlsm", cellFormula: true });
+    const workbook = XLSX.read(buffer, { type: "array", cellDates: false, bookVBA: extension === "xlsm", cellFormula: true });
     return workbook.SheetNames.map((name) => {
       const worksheet = workbook.Sheets[name];
       const range = worksheet["!ref"] ? XLSX.utils.decode_range(worksheet["!ref"]) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
-      const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null, raw: false, blankrows: true });
+      const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null, raw: true, blankrows: true });
       const columnCount = Math.max(0, range.e.c - range.s.c + 1);
       const columns = uniqueHeaders(matrix[0] || [], columnCount);
       const rows = matrix.slice(1).map((values) => {
@@ -103,20 +103,25 @@ async function parseWorkbook(file) {
         return row;
       });
       const formulaCells = [];
+      const numberFormats = {};
       Object.keys(worksheet).forEach((address) => {
         if (address.startsWith("!")) return;
         const cell = worksheet[address];
-        if (!cell?.f) return;
         const coordinate = XLSX.utils.decode_cell(address);
         const rowIndex = coordinate.r - range.s.r - 1;
         const columnIndex = coordinate.c - range.s.c;
-        if (rowIndex >= 0 && columnIndex >= 0) formulaCells.push(rowIndex + ":" + columnIndex);
+        if (rowIndex >= 0 && columnIndex >= 0 && cell?.z) {
+          numberFormats[rowIndex + ":" + columnIndex] = cell.z;
+        }
+        if (cell?.f && rowIndex >= 0 && columnIndex >= 0) {
+          formulaCells.push(rowIndex + ":" + columnIndex);
+        }
       });
       return {
         name, rows, columns, format: extension,
         rowNumbers: rows.map((_, index) => range.s.r + index + 2),
         columnNumbers: columns.map((_, index) => range.s.c + index + 1),
-        formulaCells,
+        formulaCells, numberFormats,
       };
     });
   }
@@ -393,7 +398,7 @@ function App() {
     <div className="ds-app">
       <aside className={"ds-sidebar " + (sidebarOpen ? "open" : "")}>
         <div className="ds-brand">
-          <div className="ds-brand-mark">D<span>S</span></div>
+          <div className="ds-brand-symbol"><img src="/datasense-mark.svg" alt="" /></div>
           <div><strong>DataSense</strong><small>FINANCIAL WORKBENCH</small></div>
           <button className="ds-sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close navigation"><X size={17}/></button>
         </div>
@@ -508,7 +513,17 @@ function App() {
                 <>
                   <div className="ds-page-title-row ds-workbook-title-row">
                     <div><div className="ds-eyebrow"><span/> WORKBOOK / ACTIVE SESSION</div><h1>{dataset.name}</h1><p>{dataset.fileSize ? bytes(dataset.fileSize) + " · " : "Illustrative sample · "}{dataset.sheets.length} worksheets · original source remains untouched</p></div>
-                    <div className="ds-title-actions"><button className="ds-button ds-button-light" onClick={closeWorkbook}><X size={15}/> Close workbook</button><button className="ds-button ds-button-primary" onClick={exportCsv} disabled={!rows.length}><Download size={15}/> Export active sheet CSV</button></div>
+                    <div className="ds-title-actions">
+                      <button className="ds-button ds-button-light" onClick={undo} disabled={!history.past.length} title="Undo (Ctrl+Z)"><Undo2 size={15}/> Undo</button>
+                      <button className="ds-button ds-button-light" onClick={redo} disabled={!history.future.length} title="Redo (Ctrl+Y)"><Redo2 size={15}/> Redo</button>
+                      <button className="ds-button ds-button-light" onClick={exportCsv} disabled={!rows.length}><Download size={15}/> Export sheet CSV</button>
+                      {["xlsx", "xlsm", "xltx", "xltm"].includes(dataset.format) && (
+                        <button className="ds-button ds-button-primary" onClick={exportWorkbook} disabled={!dataset.edits?.length || busy} title={dataset.edits?.length ? "Export a separate edited workbook copy" : "Edit a cell to enable workbook export"}>
+                          <Save size={15}/>{busy ? "Exporting…" : "Export edited workbook"}
+                        </button>
+                      )}
+                      <button className="ds-button ds-button-light" onClick={closeWorkbook}><X size={15}/> Close workbook</button>
+                    </div>
                   </div>
 
                   <div className="ds-workbook-status">
@@ -548,7 +563,7 @@ function App() {
                     {tab === "grid" && (
                       <>
                         <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
-                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges}/>
+                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}}/>
                         <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>VIRTUALIZED GRID / SOURCE PRESERVED</span></div>
                       </>
                     )}
