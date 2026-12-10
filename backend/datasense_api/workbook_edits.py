@@ -1,0 +1,234 @@
+"""Conservative cell editing for modern Excel packages.
+
+Only targeted worksheet XML parts are rewritten. Unmodified package entries
+(styles, relationships, drawings, charts, VBA, names and external links) are
+copied byte-for-byte. Formula cells are deliberately read-only.
+"""
+from __future__ import annotations
+
+from io import BytesIO
+from math import isfinite
+from pathlib import PurePath
+import posixpath
+import re
+import zipfile
+import xml.etree.ElementTree as ET
+from typing import Any
+
+from openpyxl.utils.cell import coordinate_to_tuple, column_index_from_string
+
+SUPPORTED_EXTENSIONS = {".xlsx", ".xlsm", ".xltx", ".xltm"}
+MAX_CHANGES = 50_000
+MAX_UNCOMPRESSED_BYTES = 250 * 1024 * 1024
+MAX_ARCHIVE_ENTRIES = 20_000
+
+MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+DOC_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
+XML_NS = "http://www.w3.org/XML/1998/namespace"
+WORKBOOK_PART = "xl/workbook.xml"
+WORKBOOK_RELS_PART = "xl/_rels/workbook.xml.rels"
+
+ET.register_namespace("", MAIN_NS)
+ET.register_namespace("r", DOC_REL_NS)
+
+
+class WorkbookEditError(ValueError):
+    """Raised when a workbook edit cannot be applied safely."""
+
+
+def apply_workbook_edits(filename: str, content: bytes, changes: list[dict[str, Any]]) -> bytes:
+    """Return an edited copy of an XLSX-family workbook."""
+    clean_name = PurePath(filename or "workbook").name
+    suffix = PurePath(clean_name).suffix.lower()
+    if suffix not in SUPPORTED_EXTENSIONS:
+        raise WorkbookEditError(
+            "Workbook-preserving export supports XLSX, XLSM, XLTX and XLTM files. "
+            "Legacy XLS and CSV files must be exported separately."
+        )
+    if not content:
+        raise WorkbookEditError("The uploaded workbook is empty.")
+    if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
+        raise WorkbookEditError(f"Provide between 0 and {MAX_CHANGES:,} cell changes.")
+    if not zipfile.is_zipfile(BytesIO(content)):
+        raise WorkbookEditError("This is not a valid modern Excel workbook.")
+
+    source = BytesIO(content)
+    output = BytesIO()
+    try:
+        with zipfile.ZipFile(source, "r") as archive:
+            infos = archive.infolist()
+            if len(infos) > MAX_ARCHIVE_ENTRIES:
+                raise WorkbookEditError("The workbook contains too many package entries.")
+            if sum(item.file_size for item in infos) > MAX_UNCOMPRESSED_BYTES:
+                raise WorkbookEditError("The expanded workbook exceeds the 250 MiB safety limit.")
+            names = set(archive.namelist())
+            if WORKBOOK_PART not in names or WORKBOOK_RELS_PART not in names:
+                raise WorkbookEditError("The Excel package is missing its workbook definition.")
+
+            sheet_parts = _worksheet_parts(
+                archive.read(WORKBOOK_PART), archive.read(WORKBOOK_RELS_PART), names
+            )
+            grouped: dict[str, list[dict[str, Any]]] = {}
+            seen: set[tuple[str, str]] = set()
+            for index, change in enumerate(changes):
+                if not isinstance(change, dict):
+                    raise WorkbookEditError(f"Change {index + 1} must be an object.")
+                sheet_name = change.get("sheet")
+                cell_ref = change.get("cell")
+                if not isinstance(sheet_name, str) or sheet_name not in sheet_parts:
+                    raise WorkbookEditError(f"Change {index + 1} refers to an unknown worksheet.")
+                if not isinstance(cell_ref, str):
+                    raise WorkbookEditError(f"Change {index + 1} has no valid cell reference.")
+                _validate_cell_ref(cell_ref)
+                key = (sheet_name, cell_ref.upper())
+                if key in seen:
+                    raise WorkbookEditError(f"Cell {sheet_name}!{cell_ref} appears more than once.")
+                seen.add(key)
+                _validate_value(change.get("value"), index + 1)
+                grouped.setdefault(sheet_name, []).append(
+                    {"cell": cell_ref.upper(), "value": change.get("value")}
+                )
+
+            edited_parts: dict[str, bytes] = {}
+            for sheet_name, sheet_changes in grouped.items():
+                part = sheet_parts[sheet_name]
+                edited_parts[part] = _edit_worksheet(
+                    archive.read(part), sheet_name, sheet_changes
+                )
+
+            with zipfile.ZipFile(output, "w") as rewritten:
+                for info in infos:
+                    payload = edited_parts.get(info.filename)
+                    if payload is None:
+                        payload = archive.read(info.filename)
+                    rewritten.writestr(info, payload)
+    except WorkbookEditError:
+        raise
+    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError) as exc:
+        raise WorkbookEditError(
+            "The workbook package could not be edited safely. The source file was not changed."
+        ) from exc
+
+    return output.getvalue()
+
+
+def _worksheet_parts(workbook_xml: bytes, rels_xml: bytes, archive_names: set[str]) -> dict[str, str]:
+    workbook_root = ET.fromstring(workbook_xml)
+    rels_root = ET.fromstring(rels_xml)
+    relationships = {
+        item.attrib["Id"]: item.attrib["Target"]
+        for item in rels_root.findall(f"{{{PKG_REL_NS}}}Relationship")
+        if "Id" in item.attrib and "Target" in item.attrib
+    }
+    parts: dict[str, str] = {}
+    sheets = workbook_root.find(f"{{{MAIN_NS}}}sheets")
+    if sheets is None:
+        raise WorkbookEditError("The workbook does not contain a worksheet list.")
+
+    for sheet in sheets.findall(f"{{{MAIN_NS}}}sheet"):
+        name = sheet.attrib.get("name", "")
+        relationship_id = sheet.attrib.get(f"{{{DOC_REL_NS}}}id")
+        target = relationships.get(relationship_id or "")
+        if not name or not target:
+            raise WorkbookEditError("The workbook contains an unresolved worksheet relationship.")
+        part = target.lstrip("/") if target.startswith("/") else posixpath.normpath(
+            posixpath.join("xl", target)
+        )
+        if part not in archive_names:
+            raise WorkbookEditError(f"Worksheet package part for '{name}' is missing.")
+        parts[name] = part
+    return parts
+
+
+def _validate_cell_ref(cell_ref: str) -> None:
+    if not re.fullmatch(r"[A-Za-z]{1,3}[1-9][0-9]{0,6}", cell_ref):
+        raise WorkbookEditError(f"'{cell_ref}' is not a valid A1 cell reference.")
+    try:
+        row, column = coordinate_to_tuple(cell_ref.upper())
+    except ValueError as exc:
+        raise WorkbookEditError(f"'{cell_ref}' is not a valid A1 cell reference.") from exc
+    if row > 1_048_576 or column > 16_384:
+        raise WorkbookEditError(f"'{cell_ref}' is outside Excel's worksheet limits.")
+
+
+def _validate_value(value: Any, index: int) -> None:
+    if value is None or isinstance(value, (str, bool, int)):
+        return
+    if isinstance(value, float) and isfinite(value):
+        return
+    raise WorkbookEditError(
+        f"Change {index} must contain text, a finite number, a boolean or a blank value."
+    )
+
+
+def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[str, Any]]) -> bytes:
+    root = ET.fromstring(worksheet_xml)
+    sheet_data = root.find(f"{{{MAIN_NS}}}sheetData")
+    if sheet_data is None:
+        raise WorkbookEditError(f"Worksheet '{sheet_name}' has no editable sheet data.")
+
+    rows = {
+        int(row.attrib["r"]): row
+        for row in sheet_data.findall(f"{{{MAIN_NS}}}row")
+        if row.attrib.get("r", "").isdigit()
+    }
+    for change in changes:
+        cell_ref = change["cell"]
+        row_number, column_number = coordinate_to_tuple(cell_ref)
+        row_node = rows.get(row_number)
+        if row_node is None:
+            row_node = ET.Element(f"{{{MAIN_NS}}}row", {"r": str(row_number)})
+            row_items = list(sheet_data.findall(f"{{{MAIN_NS}}}row"))
+            insert_at = next(
+                (i for i, item in enumerate(row_items)
+                 if int(item.attrib.get("r", "0")) > row_number),
+                len(row_items),
+            )
+            sheet_data.insert(insert_at, row_node)
+            rows[row_number] = row_node
+
+        cell_node = next(
+            (
+                item for item in row_node.findall(f"{{{MAIN_NS}}}c")
+                if item.attrib.get("r", "").upper() == cell_ref
+            ),
+            None,
+        )
+        if cell_node is None:
+            cell_node = ET.Element(f"{{{MAIN_NS}}}c", {"r": cell_ref})
+            cell_items = list(row_node.findall(f"{{{MAIN_NS}}}c"))
+            insert_at = next(
+                (i for i, item in enumerate(cell_items)
+                 if column_index_from_string(re.sub(r"[0-9]", "", item.attrib.get("r", "A1"))) > column_number),
+                len(cell_items),
+            )
+            row_node.insert(insert_at, cell_node)
+
+        if cell_node.find(f"{{{MAIN_NS}}}f") is not None:
+            raise WorkbookEditError(
+                f"Formula cell {sheet_name}!{cell_ref} is protected. "
+                "Edit an input cell instead of overwriting a formula."
+            )
+
+        # Retain cell address and style metadata; replace only its value payload.
+        for child in list(cell_node):
+            cell_node.remove(child)
+        cell_node.attrib.pop("t", None)
+        value = change["value"]
+        if value is None:
+            continue
+        if isinstance(value, str):
+            cell_node.set("t", "inlineStr")
+            inline = ET.SubElement(cell_node, f"{{{MAIN_NS}}}is")
+            text_node = ET.SubElement(inline, f"{{{MAIN_NS}}}t")
+            if value[:1].isspace() or value[-1:].isspace():
+                text_node.set(f"{{{XML_NS}}}space", "preserve")
+            text_node.text = value
+        elif isinstance(value, bool):
+            cell_node.set("t", "b")
+            ET.SubElement(cell_node, f"{{{MAIN_NS}}}v").text = "1" if value else "0"
+        else:
+            ET.SubElement(cell_node, f"{{{MAIN_NS}}}v").text = str(value)
+
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
