@@ -147,3 +147,61 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
  .upload-card{min-height:380px}
  .dataset-tabs button{font-size:10px;padding:0 11px}
 }
+
+/* Workbook diagnostics and grid: legible at normal working distance */
+.workbook-inspector{margin-top:18px;padding:18px 19px 15px;border:1px solid #bdc9c2;border-radius:11px;background:#f4f5ef;color:var(--ds-ink)}
+.workbook-kicker,.workbook-audit-section-title{color:#8d4842;font-size:9px;font-weight:750;letter-spacing:.12em}
+.workbook-inspector-title strong{font:650 16px/1.35 Inter,ui-sans-serif,sans-serif;color:var(--ds-teal-deep)}
+.workbook-inspector-title small{font:11px/1.5 Inter,ui-sans-serif,sans-serif;color:#52666b}
+.workbook-audit-button{min-height:39px;background:var(--ds-teal);border-color:var(--ds-teal);color:white;font:650 11px Inter,ui-sans-serif,sans-serif}
+.workbook-audit-button:hover:not(:disabled){background:#183d4c}
+.workbook-sheet-ribbon{gap:7px;padding:14px 0 4px}
+.workbook-sheet-ribbon button{min-height:36px;border:1px solid #c3cec6;background:#fffdf8;color:#38565e;font:600 11px Inter,ui-sans-serif,sans-serif}
+.workbook-sheet-ribbon button small{color:#536b69;font-size:9px}
+.workbook-sheet-ribbon button.active{border-color:var(--ds-teal);background:#dfeae3;color:#173f4d}
+.workbook-audit-note,.workbook-audit-error{font:11px/1.55 Inter,ui-sans-serif,sans-serif;background:#e9f0e9;color:#31584e}
+.workbook-audit-error{background:#f7e8e4;color:#8b3936}
+.workbook-audit-status>span{font:750 9px Inter,ui-sans-serif,sans-serif;color:#416d56}
+.workbook-audit-status small{font:10px Inter,ui-sans-serif,sans-serif;color:#52666b}
+.workbook-audit-metrics{gap:10px}
+.workbook-audit-metrics article{border:1px solid #cbd3cb;border-left:3px solid var(--ds-teal);border-radius:7px;background:#fffdf8;padding:13px}
+.workbook-audit-metrics article>span{font:750 8px Inter,ui-sans-serif,sans-serif;color:#4c6367}
+.workbook-audit-metrics article strong{font:500 29px/1.1 Inter,ui-sans-serif,sans-serif;color:var(--ds-teal-deep)}
+.workbook-audit-metrics article small{font:10px Inter,ui-sans-serif,sans-serif;color:#52666b}
+.workbook-audit-table-wrap{border-color:#c5cec7;border-radius:7px;background:#fffdf8}
+.workbook-audit-table-wrap table{font:11px Inter,ui-sans-serif,sans-serif}
+.workbook-audit-table-wrap th{background:#e4ebe5;color:#294b55;font-size:9px;font-weight:750}
+.workbook-audit-table-wrap th,.workbook-audit-table-wrap td{padding:11px 13px;border-color:#e0e5de}
+.workbook-audit-table-wrap td{color:#29464f}
+.workbook-audit-table-wrap td code{color:#8c4540}
+.workbook-audit-disclaimer{background:#f7eee0;border-color:#d9c59b;color:#654f2e}
+.workbook-audit-disclaimer strong{font:700 11px Inter,ui-sans-serif,sans-serif}
+.workbook-audit-disclaimer p{font:10px/1.6 Inter,ui-sans-serif,sans-serif;color:#665a43}
+.workbook-grid-shell{border-color:#aebeb6;border-radius:8px;background:#fffdf8}
+.workbook-grid-toolbar{min-height:39px;padding:0 14px;gap:18px;background:#e5ece6;color:#294e58;font:750 9px Inter,ui-sans-serif,sans-serif;letter-spacing:.055em}
+.workbook-grid-toolbar svg{color:var(--ds-red)}
+.workbook-grid-viewport{height:520px;background:#fffdf8}
+.workbook-grid{color:#1f3942;font:12px Inter,ui-sans-serif,sans-serif}
+.workbook-grid th,.workbook-grid td{height:41px;padding:0 12px;background:#fffdf8;border-color:#e0e5de;color:#29434b;font-size:12px}
+.workbook-grid thead th{height:42px;background:#e1eae4;color:#193f4d;font-size:11px;font-weight:750}
+.workbook-grid .grid-row-number-head,.workbook-grid .grid-row-number{background:#edf0e9;color:#435e60;font-size:10px}
+.grid-filter-row th{height:38px;background:#f0f3ed!important}
+.grid-column-filter{height:28px;border-color:#b7c7be;background:#fff;color:#52696a}
+.grid-column-filter input{font:10px Inter,ui-sans-serif,sans-serif;color:#193f4d}
+.grid-column-filter input::placeholder{color:#667c7c}
+.grid-sort-button{color:#193f4d;font:750 11px Inter,ui-sans-serif,sans-serif}
+.workbook-grid .grid-cell{color:#233e47}
+.workbook-grid .grid-cell:hover{background:#f0f5ef}
+.workbook-grid .grid-cell.selected{outline:2px solid var(--ds-red);background:#fff4ed}
+.grid-cell-editor{height:33px;font:12px Inter,ui-sans-serif,sans-serif;color:#173b49}
+.grid-null{color:#8a9690}
+.grid-empty{color:#536a6b;font:12px Inter,ui-sans-serif,sans-serif}
+.workbook-grid-footer{min-height:34px;background:#e9eee7;color:#405f60;font:8px Inter,ui-sans-serif,sans-serif;font-weight:750}
+@media(max-width:700px){
+ .workbook-inspector{padding:13px}
+ .workbook-inspector-title strong{font-size:14px}
+ .workbook-audit-metrics article{padding:10px}
+ .workbook-audit-metrics article strong{font-size:25px}
+ .workbook-grid-viewport{height:430px}
+ .workbook-grid th,.workbook-grid td{font-size:11px}
+}
