@@ -86,9 +86,11 @@ def apply_workbook_edits(filename: str, content: bytes, changes: list[dict[str, 
                 if key in seen:
                     raise WorkbookEditError(f"Cell {sheet_name}!{cell_ref} appears more than once.")
                 seen.add(key)
-                _validate_value(change.get("value"), index + 1)
+                if "value" not in change:
+                    raise WorkbookEditError(f"Change {index + 1} is missing its value.")
+                _validate_value(change["value"], index + 1)
                 grouped.setdefault(sheet_name, []).append(
-                    {"cell": cell_ref.upper(), "value": change.get("value")}
+                    {"cell": cell_ref.upper(), "value": change["value"]}
                 )
 
             edited_parts: dict[str, bytes] = {WORKBOOK_PART: workbook_xml}
@@ -140,7 +142,8 @@ def _mark_recalculate_on_open(workbook_xml: bytes) -> bytes:
         return (xml[:match.start()] + tag + xml[match.end():]).encode("utf-8")
 
     closing = "</" + prefix + "workbook>"
-    position = xml.rfind(closing)
+    extension_list = re.search(r"<" + re.escape(prefix) + r"extLst\b", xml)
+    position = extension_list.start() if extension_list else xml.rfind(closing)
     if position < 0:
         raise WorkbookEditError("The workbook definition is incomplete.")
     calc_tag = f'<{prefix}calcPr fullCalcOnLoad="1" forceFullCalc="1"/>'
@@ -321,10 +324,15 @@ def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[st
                 + str(row_number) + r"['\"])[^>]*>"
             )
             insert_at = len(row_body)
+            extension_match = re.search(
+                r"<" + re.escape(prefix) + r"extLst\b", row_body
+            )
+            if extension_match:
+                insert_at = extension_match.start()
             for candidate in next_cell.finditer(row_body):
                 candidate_column = column_index_from_string(candidate.group(1))
                 if candidate_column > coordinate_to_tuple(cell_ref)[1]:
-                    insert_at = candidate.start()
+                    insert_at = min(insert_at, candidate.start())
                     break
             row_body = row_body[:insert_at] + new_cell + row_body[insert_at:]
 
