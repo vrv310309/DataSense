@@ -3,11 +3,17 @@ from __future__ import annotations
 
 import os
 import logging
+import json
+from io import BytesIO
+from pathlib import PurePath
+from urllib.parse import quote
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .workbooks import WorkbookInspectionError, inspect_workbook
+from .workbook_edits import WorkbookEditError, apply_workbook_edits
 
 logger = logging.getLogger("datasense.api")
 MAX_UPLOAD_BYTES = int(os.environ.get("DATASENSE_MAX_UPLOAD_BYTES", str(30 * 1024 * 1024)))
@@ -40,7 +46,7 @@ def health() -> dict[str, object]:
         "status": "ok",
         "service": "datasense-local-api",
         "version": app.version,
-        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory"],
+        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export"],
         "max_upload_bytes": MAX_UPLOAD_BYTES,
     }
 
@@ -67,3 +73,56 @@ async def inspect_uploaded_workbook(file: UploadFile = File(...)) -> dict[str, o
             status_code=422,
             detail="The workbook could not be inspected. Check that it is a valid, supported file.",
         ) from exc
+
+@app.post("/api/workbooks/export")
+async def export_edited_workbook(
+    file: UploadFile = File(...),
+    changes: str = Form("[]"),
+) -> StreamingResponse:
+    """Return a separate workbook copy with validated cell edits applied."""
+    filename = file.filename or "workbook.xlsx"
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    await file.close()
+
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File exceeds the local export limit of {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+        )
+
+    try:
+        parsed_changes = json.loads(changes)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=422, detail="Cell changes must be valid JSON.") from exc
+
+    try:
+        exported = apply_workbook_edits(filename, content, parsed_changes)
+    except WorkbookEditError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Unexpected workbook export failure")
+        raise HTTPException(
+            status_code=422,
+            detail="The workbook could not be exported safely. The source file was not changed.",
+        ) from exc
+
+    safe_name = PurePath(filename).name
+    suffix = PurePath(safe_name).suffix
+    stem = safe_name[:-len(suffix)] if suffix else safe_name
+    output_name = f"{stem}-edited{suffix}"
+    ascii_name = output_name.encode("ascii", "ignore").decode("ascii").replace('"', "") or "workbook-edited.xlsx"
+    content_type = {
+        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
+        ".xltx": "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
+        ".xltm": "application/vnd.ms-excel.template.macroEnabled.12",
+    }.get(suffix.lower(), "application/octet-stream")
+    headers = {
+        "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(output_name)}",
+        "X-DataSense-Change-Count": str(len(parsed_changes)),
+    }
+    return StreamingResponse(
+        BytesIO(exported),
+        media_type=content_type,
+        headers=headers,
+    )

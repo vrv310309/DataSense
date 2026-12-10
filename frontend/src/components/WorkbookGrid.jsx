@@ -1,28 +1,61 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import * as XLSX from "xlsx";
 import { ArrowDown, ArrowUp, Clipboard, Filter, Pencil, Search } from "lucide-react";
 import "../workbook-grid.css";
 
 const ROW_HEIGHT = 38;
 const OVERSCAN = 8;
 
-function coerceValue(raw, current) {
-  if (raw === "") return null;
-  if (typeof current === "number" && Number.isFinite(Number(raw))) return Number(raw);
+function formatCell(value, rowIndex, columnIndex, numberFormats) {
+  if (value == null || value === "") return "—";
+  const format = numberFormats[rowIndex + ":" + columnIndex];
+  if (typeof value === "number" && format) {
+    try { return XLSX.SSF.format(format, value); } catch { /* fall through to a safe number format */ }
+  }
+  if (typeof value === "number") return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 8 }).format(value);
+  return String(value);
+}
+
+function coerceValue(raw, current, format, date1904) {
+  const text = String(raw);
+  if (text === "") return null;
+  const cleanFormat = String(format || "").split(";")[0]
+    .replace(/"[^"]*"/g, "")
+    .replace(/\\./g, "")
+    .replace(/\[[^\]]*\]/g, "");
+  const looksLikeDate = Boolean(format && XLSX.SSF.is_date(format));
+  if (looksLikeDate && /^\d{4}-\d{2}-\d{2}$/.test(text.trim())) {
+    const date = new Date(text.trim() + "T00:00:00Z");
+    if (!Number.isNaN(date.getTime())) {
+      return (date.getTime() - (date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30))) / 86400000;
+    }
+  }
+  const hasNumericMask = /[0#?]/.test(cleanFormat) && !looksLikeDate;
+  const numericText = text.trim().replace(/,/g, "");
+  const numericLiteral = /^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(numericText);
+  const preserveLeadingZeroId = /^0\\d+$/.test(numericText);
+  if ((typeof current === "number" || (current == null && numericLiteral && (hasNumericMask || !preserveLeadingZeroId))) && numericText !== "") {
+    const percentInput = hasNumericMask && String(format).includes("%") && numericText.endsWith("%");
+    const numeric = Number(percentInput ? numericText.slice(0, -1) : numericText);
+    if (Number.isFinite(numeric)) return percentInput ? numeric / 100 : numeric;
+  }
   if (typeof current === "boolean") {
-    const value = String(raw).trim().toLowerCase();
+    const value = text.trim().toLowerCase();
     if (["true", "1", "yes"].includes(value)) return true;
     if (["false", "0", "no"].includes(value)) return false;
   }
   return raw;
 }
 
-export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange }) {
+export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], formulaCells = [], numberFormats = {}, date1904 = false }) {
   const viewportRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [filters, setFilters] = useState({});
   const [sort, setSort] = useState(null);
   const [selected, setSelected] = useState({ viewRow: 0, column: 0 });
   const [editing, setEditing] = useState(null);
+  const locked = useMemo(() => new Set(lockedCells), [lockedCells]);
+  const formulas = useMemo(() => new Set(formulaCells), [formulaCells]);
 
   useEffect(() => {
     if (viewportRef.current) viewportRef.current.scrollTop = 0;
@@ -88,11 +121,11 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
   function commitCell(viewRow, column, rawValue) {
     const entry = visibleRows[viewRow];
     const columnName = columns[column];
-    if (!entry || !columnName) return;
+    if (!entry || !columnName || locked.has(entry.sourceIndex + ":" + column)) return;
     onBulkChange?.([{
       rowIndex: entry.sourceIndex,
       column: columnName,
-      value: coerceValue(rawValue, entry.row[columnName]),
+      value: coerceValue(rawValue, entry.row[columnName], numberFormats[entry.sourceIndex + ":" + column], date1904),
     }]);
     setEditing(null);
   }
@@ -115,11 +148,11 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
       if (!entry) return;
       line.forEach((value, columnOffset) => {
         const columnName = columns[selected.column + columnOffset];
-        if (!columnName) return;
+        if (!columnName || locked.has(entry.sourceIndex + ":" + (selected.column + columnOffset))) return;
         changes.push({
           rowIndex: entry.sourceIndex,
           column: columnName,
-          value: coerceValue(value, entry.row[columnName]),
+          value: coerceValue(value, entry.row[columnName], numberFormats[entry.sourceIndex + ":" + (selected.column + columnOffset)], date1904),
         });
       });
     });
@@ -133,7 +166,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
     if (event.key === "Enter" || event.key === "F2") {
       event.preventDefault();
       const entry = visibleRows[viewRow];
-      if (entry) setEditing({ viewRow, column, value: String(entry.row[columns[column]] ?? "") });
+      if (entry && !locked.has(entry.sourceIndex + ":" + column)) setEditing({ viewRow, column, value: String(entry.row[columns[column]] ?? "") });
       return;
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "Tab") {
@@ -212,12 +245,13 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                     return (
                       <td
                         key={column}
-                        className={isSelected ? "grid-cell selected" : "grid-cell"}
+                        className={(isSelected ? "grid-cell selected" : "grid-cell") + (locked.has(sourceIndex + ":" + columnIndex) ? " formula-cell" : "")}
+                        title={formulas.has(sourceIndex + ":" + columnIndex) ? "Formula cell — protected from direct edits" : locked.has(sourceIndex + ":" + columnIndex) ? "Merged cell interior — protected from direct edits" : undefined}
                         data-cell-position={viewIndex + "-" + columnIndex}
                         tabIndex={isSelected ? 0 : -1}
                         onFocus={() => setSelected({ viewRow: viewIndex, column: columnIndex })}
                         onClick={() => setSelected({ viewRow: viewIndex, column: columnIndex })}
-                        onDoubleClick={() => setEditing({ viewRow: viewIndex, column: columnIndex, value: String(row[column] ?? "") })}
+                        onDoubleClick={() => { if (!locked.has(sourceIndex + ":" + columnIndex)) setEditing({ viewRow: viewIndex, column: columnIndex, value: String(row[column] ?? "") }); }}
                         onKeyDown={(event) => handleCellKeyDown(event, viewIndex, columnIndex)}
                       >
                         {isEditing ? (
@@ -228,14 +262,19 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
                             onChange={(event) => setEditing(current => ({ ...current, value: event.target.value }))}
                             onBlur={(event) => { if (event.currentTarget.dataset.cancel === "true") return; commitCell(viewIndex, columnIndex, editing.value); }}
                             onKeyDown={(event) => {
+                              event.stopPropagation();
                               if (event.key === "Enter") event.currentTarget.blur();
                               if (event.key === "Escape") { event.currentTarget.dataset.cancel = "true"; setEditing(null); }
                             }}
                           />
-                        ) : row[column] == null || row[column] === "" ? (
-                          <span className="grid-null">—</span>
                         ) : (
-                          <span>{String(row[column])}</span>
+                          <>
+                            <span className={row[column] == null || row[column] === "" ? "grid-null" : ""}>
+                              {formatCell(row[column], sourceIndex, columnIndex, numberFormats)}
+                            </span>
+                            {formulas.has(sourceIndex + ":" + columnIndex) && <small className="grid-formula-tag">fx</small>}
+                            {locked.has(sourceIndex + ":" + columnIndex) && !formulas.has(sourceIndex + ":" + columnIndex) && <small className="grid-formula-tag">LOCK</small>}
+                          </>
                         )}
                       </td>
                     );
