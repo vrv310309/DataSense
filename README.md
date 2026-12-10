@@ -152,3 +152,22 @@ Uploaded data is processed by the Streamlit server hosting this app. The applica
 ## License
 
 See the repository license file if present.
+
+
+## Workbook workbench foundation
+
+The React frontend now has a local FastAPI service for read-only workbook diagnostics. It inventories every worksheet in XLSX/XLSM/XLTX/XLTM files, identifies hidden sheets and named ranges, counts formula cells and returns a bounded sample of formula coordinates. CSV structure can also be inspected. No workbook rows are returned by this diagnostics endpoint and uploaded source files are not saved by the endpoint.
+
+Create and activate the Python environment at the repository root, then install the requirements. In one terminal:
+
+    cd frontend
+    npm run api
+
+In another terminal:
+
+    cd frontend
+    npm run dev
+
+The API listens on 127.0.0.1:8765 and Vite proxies local /api requests to it. The inspection endpoint has a default 30 MiB upload limit, configurable through DATASENSE_MAX_UPLOAD_BYTES. It is read-only: formulas are inventoried, not calculated. Legacy .xls files must be saved as .xlsx for backend inspection; browser preview compatibility is separate.
+
+See WORKBOOK_WORKBENCH_ARCHITECTURE.md for the agreed product architecture, safety boundaries and implementation sequence.
