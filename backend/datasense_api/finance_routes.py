@@ -50,4 +50,7 @@ def validate_finance_dataset(payload: FinanceValidationRequest) -> dict[str, Any
     }
     if payload.calendar is not None:
         result["trading_calendar"] = check_trading_calendar(frame, payload.calendar)
+    return_column = "returns" if "returns" in frame.columns else "return" if "return" in frame.columns else None
+    if return_column:
+        result["return_checks"] = validate_returns(frame[return_column])
     return result
