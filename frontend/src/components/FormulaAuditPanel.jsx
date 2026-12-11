@@ -88,6 +88,7 @@ export default function FormulaAuditPanel({ file, onNavigate }) {
     setError("");
     setSelected(null);
     setTrace(null);
+    setTraceBusy(false);
     setTraceError("");
     try {
       const result = await post("/api/workbooks/audit", file);
@@ -106,6 +107,7 @@ export default function FormulaAuditPanel({ file, onNavigate }) {
     const requestId = ++requestRef.current;
     setSelected(finding.id);
     setTrace(null);
+    setTraceBusy(false);
     setTraceError("");
     if (!finding.sheet || !finding.cell) return;
     setTraceBusy(true);
