@@ -652,7 +652,7 @@ function App() {
 
                     {tab === "fields" && (
                       <div className="ds-field-view">
-                        <div className="ds-field-intro"><div><span>FIELD CATALOG</span><h2>Understand each column.</h2></div><p>Basic column profiling for the active worksheet. More advanced formula and dependency analysis is in development.</p></div>
+                        <div className="ds-field-intro"><div><span>FIELD CATALOG</span><h2>Understand each column.</h2></div><p>Basic column profiling for the active worksheet. Open Diagnostics for formula integrity checks and dependency tracing.</p></div>
                         {columns.length ? (
                           <div className="ds-field-table-wrap"><table className="ds-field-table">
                             <thead><tr><th>FIELD NAME</th><th>DETECTED TYPE</th><th>NON-EMPTY</th><th>UNIQUE</th><th>MINIMUM</th><th>MAXIMUM</th></tr></thead>
