@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .workbooks import WorkbookInspectionError, inspect_workbook
 from .workbook_edits import WorkbookEditError, apply_workbook_edits
+from .finance_routes import router as finance_router
 
 logger = logging.getLogger("datasense.api")
 MAX_UPLOAD_BYTES = int(os.environ.get("DATASENSE_MAX_UPLOAD_BYTES", str(30 * 1024 * 1024)))
@@ -25,6 +26,8 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url=None,
 )
+
+app.include_router(finance_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -46,7 +49,7 @@ def health() -> dict[str, object]:
         "status": "ok",
         "service": "datasense-local-api",
         "version": app.version,
-        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export"],
+        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export", "finance-data-validation", "point-in-time-market-data"],
         "max_upload_bytes": MAX_UPLOAD_BYTES,
     }
 

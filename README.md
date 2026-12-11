@@ -39,21 +39,24 @@ DataSense is a Python + Streamlit application designed to make exploratory analy
 - Export the current cleaned working dataset as CSV.
 - Keep analysis notes during the active Streamlit session.
 
-## New web experience (in development)
+## React finance and workbook workbench
 
-A separate React + Vite frontend is being developed alongside the stable Streamlit application. It introduces the new DataSense visual direction and a browser-local CSV/Excel upload preview. It is currently a frontend prototype: the full analysis, cleaning, charting and local Ollama workflows are not connected to this web interface yet.
+The React + Vite application is the primary workbench under active development. It supports browser-local CSV and Excel intake, multi-sheet workbook preview, a virtualized grid, local workbook inspection, safe in-session edits and workbook-preserving export. The loopback FastAPI service also provides formula inventory and finance data-health endpoints. The original Streamlit interface remains available as a compatibility application:
 
-Run it on Linux:
+    streamlit run app.py
+
+Run the React workbench on Linux:
 
     cd frontend
     npm install
     npm run dev
 
-Open http://localhost:5173. The original Streamlit application remains available from the repository root:
+In a second terminal, start the local API:
 
-    streamlit run app.py
+    cd frontend
+    npm run api
 
-The web frontend reads CSV, XLSX and XLS files in the browser. Excel preview currently uses the first worksheet. The existing Python analytics engine remains the source of truth for the next integration stage.
+Open http://localhost:5173. The API binds to 127.0.0.1:8765; Vite proxies /api requests to it. Uploaded workbook data is sent only to this local service for the requested diagnostics and is not saved by the inspection endpoints.
 
 ## Run locally
 
@@ -75,6 +78,17 @@ Python 3.10 or newer is recommended.
 Open the local URL printed by Streamlit (usually localhost:8501).
 
 Use **Load sample dataset** in the sidebar to try the bundled sales.csv.
+
+## Finance data health and market-data primitives
+
+The local API exposes `POST /api/finance/validate` for datasets with `ticker`, `date` and `close` columns. The Diagnostics view runs the checks against the active worksheet and reports duplicate ticker/date rows, missing or negative prices, non-finite values, impossible OHLC ranges and unchanged prices spanning the configured stale-price threshold. A supplied trading calendar can be checked explicitly; DataSense does not assume a universal market holiday calendar.
+
+Reusable deterministic functions live in `backend/datasense_api/finance/`:
+
+- `validation.py`: market-data, return, calendar and stale-price checks.
+- `marketdata.py`: security-master normalisation, simple/log returns, exact-date FX conversion and public-availability-date filtering for point-in-time fundamentals.
+
+These functions operate only on caller-supplied data. No market-data vendor or cloud service is called. Point-in-time fundamentals require an `available_date`; FX conversion refuses to forward-fill or interpolate missing rates. See `docs/FINANCE_DATA_HEALTH.md` for schemas and limitations.
 
 ## Enable the local AI analyst
 
