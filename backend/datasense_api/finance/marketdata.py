@@ -47,6 +47,8 @@ def compute_returns(prices: pd.DataFrame, method: str = "simple") -> pd.DataFram
     result = prices.copy()
     result["ticker"] = result["ticker"].astype("string").str.strip().str.upper()
     result["date"] = _normalise_dates(result["date"])
+    if result["ticker"].isna().any() or result["ticker"].eq("").any():
+        raise ValueError("Prices contain missing or blank tickers.")
     result["close"] = pd.to_numeric(result["close"], errors="coerce")
     if result[["ticker", "date", "close"]].isna().any().any():
         raise ValueError("Prices contain missing tickers, invalid dates or non-numeric closes.")
@@ -103,8 +105,8 @@ def convert_currency(
     fx["quote_currency"] = fx["quote_currency"].astype("string").str.strip().str.upper()
     fx["_fx_date"] = _normalise_dates(fx["date"])
     fx["rate"] = pd.to_numeric(fx["rate"], errors="coerce")
-    if fx[["base_currency", "quote_currency", "_fx_date", "rate"]].isna().any().any() or (fx["rate"] <= 0).any():
-        raise ValueError("FX rates contain missing fields or non-positive rates.")
+    if fx[["base_currency", "quote_currency", "_fx_date", "rate"]].isna().any().any() or (fx["rate"] <= 0).any() or (~np.isfinite(fx["rate"])).any():
+        raise ValueError("FX rates contain missing fields or non-positive/non-finite rates.")
     if fx.duplicated(["base_currency", "quote_currency", "_fx_date"]).any():
         raise ValueError("FX rates contain duplicate currency-pair/date observations.")
     direct = {
