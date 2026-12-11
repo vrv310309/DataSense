@@ -60,6 +60,9 @@ The inspection endpoint does not calculate formulas, edit workbooks, access exte
 | Project store | SQLite metadata, local file references and reproducible operation history |
 | Analytical query | DuckDB over imported data and Parquet, with memory-aware execution |
 | Calculation adapter | LibreOffice-backed recalc with explicit calculation status |
+| Finance data health | Market-data validation, point-in-time filtering, security master normalisation, returns and exact-date FX conversion |
+
+The first finance slice is implemented as pure functions under `backend/datasense_api/finance/` and exposed to the React workbench through the loopback API. It deliberately has no vendor dependency. Portfolio construction, risk, factor research, backtesting, valuation and fixed-income analytics remain subsequent modules; they should build on the validated data contracts rather than introduce ad hoc parsing in each workspace.
 
 ## Implementation order
 
