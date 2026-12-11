@@ -65,7 +65,8 @@ def validate_market_data(frame: pd.DataFrame) -> dict[str, Any]:
         if negative.any():
             issues.append(_issue("negative_value", "error", f"'{column}' contains negative values.", np.flatnonzero(negative).tolist()))
         if column in {"close", "open", "high", "low"} and values.isna().any():
-            issues.append(_issue("missing_price", "warning", f"'{column}' has missing or non-numeric observations.", np.flatnonzero(values.isna()).tolist()))
+            severity = "error" if column == "close" else "warning"
+            issues.append(_issue("missing_price", severity, f"'{column}' has missing or non-numeric observations.", np.flatnonzero(values.isna()).tolist()))
 
     if all(name in numeric for name in ("open", "high", "low", "close")):
         o, h, l, c = (numeric[name] for name in ("open", "high", "low", "close"))
@@ -172,12 +173,17 @@ def detect_stale_prices(frame: pd.DataFrame, max_stale_days: int = 3) -> dict[st
                     run_start, run_rows = previous.date, 2
                 else:
                     run_rows += 1
-                days = (row.date - run_start).days
-                if days >= max_stale_days:
-                    findings.append({"ticker": str(symbol), "start_date": run_start.date().isoformat(), "end_date": row.date.date().isoformat(), "unchanged_observations": run_rows, "stale_days": int(days)})
-                    run_start, run_rows = None, 0
             else:
+                if run_start is not None:
+                    days = (previous.date - run_start).days
+                    if days >= max_stale_days:
+                        findings.append({"ticker": str(symbol), "start_date": run_start.date().isoformat(), "end_date": previous.date.date().isoformat(), "unchanged_observations": run_rows, "stale_days": int(days)})
                 run_start, run_rows = None, 0
             previous = row
+        if run_start is not None and previous is not None:
+            days = (previous.date - run_start).days
+            if days >= max_stale_days:
+                findings.append({"ticker": str(symbol), "start_date": run_start.date().isoformat(), "end_date": previous.date.date().isoformat(), "unchanged_observations": run_rows, "stale_days": int(days)})
+
     issues = [] if not findings else [_issue("stale_price", "warning", "Prices remain unchanged across a period that meets the configured stale-price threshold.")]
     return _report(issues, stale_price_runs=findings, max_stale_days=int(max_stale_days))
