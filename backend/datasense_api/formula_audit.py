@@ -388,7 +388,7 @@ def _consistency(model: FormulaModel) -> list[dict[str, Any]]:
                 if left.pattern == right.pattern and middle.pattern != left.pattern:
                     findings.append(_finding("inconsistent_formula", "warning", middle,
                         f"Formula differs from its {axis} neighbours, which share one pattern.",
-                        neighbour=left.coord, neighbour_formula=left.formula, formula=middle.formula, axis=axis))
+                        neighbour=left.coord, neighbour_formula=left.formula, candidate_formula=middle.formula, axis=axis))
             for left_pos, right_pos in zip(ordered, ordered[1:]):
                 if right_pos - left_pos != 2:
                     continue
