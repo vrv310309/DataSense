@@ -1,161 +1,680 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
-import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Check, Database, Download, FileSpreadsheet, FileUp, Layers3, Menu, Search, Sparkles, Table2, UploadCloud, X, RotateCcw } from "lucide-react";
+import {
+  Activity, ArrowRight, BarChart3, Check, Download,
+  FileCheck2, FileSpreadsheet, FileUp, FolderOpen, LayoutDashboard,
+  Search, ShieldCheck, Table2, X, Menu, ArrowUpRight, Database,
+  Filter, Layers3, LockKeyhole, Undo2, Redo2, Save,
+} from "lucide-react";
+import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
+import FinanceDataHealthPanel from "./components/FinanceDataHealthPanel.jsx";
+import WorkbookGrid from "./components/WorkbookGrid.jsx";
 
-const sampleRows = [
-  { date:"2026-01-03", region:"West", product:"Studio", revenue:18400, units:42, satisfaction:4.6 },
-  { date:"2026-01-04", region:"North", product:"Core", revenue:12600, units:31, satisfaction:4.2 },
-  { date:"2026-01-05", region:"South", product:"Studio", revenue:22100, units:53, satisfaction:4.8 },
-  { date:"2026-01-06", region:"East", product:"Field", revenue:9800, units:28, satisfaction:4.1 },
-  { date:"2026-01-07", region:"West", product:"Core", revenue:15700, units:39, satisfaction:4.4 },
-  { date:"2026-01-08", region:"North", product:"Field", revenue:11300, units:27, satisfaction:4.0 },
-  { date:"2026-01-09", region:"South", product:"Core", revenue:19400, units:46, satisfaction:4.7 },
-  { date:"2026-01-10", region:"East", product:"Studio", revenue:24800, units:58, satisfaction:4.9 },
-  { date:"2026-01-11", region:"West", product:"Field", revenue:10900, units:29, satisfaction:4.3 },
-  { date:"2026-01-12", region:"North", product:"Studio", revenue:21300, units:51, satisfaction:4.7 },
-  { date:"2026-01-13", region:"South", product:"Field", revenue:13200, units:34, satisfaction:4.2 },
-  { date:"2026-01-14", region:"East", product:"Core", revenue:17600, units:43, satisfaction:4.5 },
+const SAMPLE_SHEETS = [
+  {
+    name: "Income Statement",
+    rows: [
+      { Metric: "Revenue", "FY2023A": 1250, "FY2024A": 1418, "FY2025E": 1586, Unit: "USD mm" },
+      { Metric: "Cost of revenue", "FY2023A": -438, "FY2024A": -489, "FY2025E": -540, Unit: "USD mm" },
+      { Metric: "Gross profit", "FY2023A": 812, "FY2024A": 929, "FY2025E": 1046, Unit: "USD mm" },
+      { Metric: "Gross margin", "FY2023A": 64.96, "FY2024A": 65.51, "FY2025E": 65.95, Unit: "%" },
+      { Metric: "Research & development", "FY2023A": -146, "FY2024A": -162, "FY2025E": -178, Unit: "USD mm" },
+      { Metric: "Sales & marketing", "FY2023A": -218, "FY2024A": -238, "FY2025E": -261, Unit: "USD mm" },
+      { Metric: "General & administrative", "FY2023A": -102, "FY2024A": -111, "FY2025E": -120, Unit: "USD mm" },
+      { Metric: "EBITDA", "FY2023A": 346, "FY2024A": 418, "FY2025E": 487, Unit: "USD mm" },
+      { Metric: "EBITDA margin", "FY2023A": 27.68, "FY2024A": 29.48, "FY2025E": 30.71, Unit: "%" },
+      { Metric: "Depreciation & amortisation", "FY2023A": -68, "FY2024A": -74, "FY2025E": -81, Unit: "USD mm" },
+      { Metric: "Operating income", "FY2023A": 278, "FY2024A": 344, "FY2025E": 406, Unit: "USD mm" },
+      { Metric: "Net income", "FY2023A": 192, "FY2024A": 236, "FY2025E": 281, Unit: "USD mm" },
+    ],
+  },
+  {
+    name: "Balance Sheet",
+    rows: [
+      { Metric: "Cash & equivalents", "FY2023A": 320, "FY2024A": 386, "FY2025E": 442, Unit: "USD mm" },
+      { Metric: "Accounts receivable", "FY2023A": 184, "FY2024A": 206, "FY2025E": 228, Unit: "USD mm" },
+      { Metric: "Inventory", "FY2023A": 96, "FY2024A": 104, "FY2025E": 116, Unit: "USD mm" },
+      { Metric: "Other current assets", "FY2023A": 42, "FY2024A": 48, "FY2025E": 53, Unit: "USD mm" },
+      { Metric: "Total current assets", "FY2023A": 642, "FY2024A": 744, "FY2025E": 839, Unit: "USD mm" },
+      { Metric: "PP&E", "FY2023A": 410, "FY2024A": 448, "FY2025E": 486, Unit: "USD mm" },
+      { Metric: "Total assets", "FY2023A": 1258, "FY2024A": 1394, "FY2025E": 1535, Unit: "USD mm" },
+      { Metric: "Total debt", "FY2023A": 298, "FY2024A": 276, "FY2025E": 248, Unit: "USD mm" },
+      { Metric: "Total liabilities", "FY2023A": 612, "FY2024A": 640, "FY2025E": 668, Unit: "USD mm" },
+      { Metric: "Shareholders' equity", "FY2023A": 646, "FY2024A": 754, "FY2025E": 867, Unit: "USD mm" },
+    ],
+  },
+  {
+    name: "Cash Flow",
+    rows: [
+      { Metric: "Net income", "FY2023A": 192, "FY2024A": 236, "FY2025E": 281, Unit: "USD mm" },
+      { Metric: "D&A", "FY2023A": 68, "FY2024A": 74, "FY2025E": 81, Unit: "USD mm" },
+      { Metric: "Change in working capital", "FY2023A": -24, "FY2024A": -31, "FY2025E": -35, Unit: "USD mm" },
+      { Metric: "Operating cash flow", "FY2023A": 236, "FY2024A": 279, "FY2025E": 327, Unit: "USD mm" },
+      { Metric: "Capital expenditure", "FY2023A": -92, "FY2024A": -103, "FY2025E": -116, Unit: "USD mm" },
+      { Metric: "Free cash flow", "FY2023A": 144, "FY2024A": 176, "FY2025E": 211, Unit: "USD mm" },
+      { Metric: "FCF conversion", "FY2023A": 75, "FY2024A": 75, "FY2025E": 75, Unit: "%" },
+    ],
+  },
 ];
 
-function ObservatoryScene() {
-  const hostRef = useRef(null);
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#0b1020");
-    scene.fog = new THREE.Fog("#0b1020", 13, 30);
-    const camera = new THREE.PerspectiveCamera(38, 1, .1, 90);
-    camera.position.set(0, 8.8, 27.5);
-    camera.lookAt(0, 7.8, 0);
-    const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false, powerPreference:"low-power" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    host.appendChild(renderer.domElement);
+const fmt = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value);
+const bytes = (size) => size < 1024 * 1024 ? (size / 1024).toFixed(0) + " KB" : (size / 1024 / 1024).toFixed(2) + " MB";
 
-    scene.add(new THREE.HemisphereLight(0xe5dfd0, 0x11192d, 1.35));
-    const key = new THREE.DirectionalLight(0xe7d3a4, 4.2);
-    key.position.set(-7, 19, 11);
-    scene.add(key);
-    const fill = new THREE.PointLight(0x7185ad, 16, 24, 2);
-    fill.position.set(8, 10, -8);
-    scene.add(fill);
-    const oculusLight = new THREE.PointLight(0xd9c18d, 34, 24, 2);
-    oculusLight.position.set(0, 17.2, 0);
-    scene.add(oculusLight);
+function uniqueHeaders(headerRow, columnCount) {
+  const counts = new Map();
+  return Array.from({ length: columnCount }, (_, index) => {
+    const raw = headerRow[index];
+    const base = raw == null || String(raw).trim() === "" ? "Column " + (index + 1) : String(raw);
+    const count = counts.get(base) || 0;
+    counts.set(base, count + 1);
+    return count ? base + "_" + count : base;
+  });
+}
 
-    let loaded = false;
-    const loader = new GLTFLoader();
-    loader.load("/models/grand-observatory.glb", (gltf) => {
-      gltf.scene.traverse((object) => {
-        if (!object.isMesh) return;
-        object.castShadow = true;
-        object.receiveShadow = true;
-        if (object.material) {
-          object.material.envMapIntensity = 0.7;
-          object.material.needsUpdate = true;
+async function parseWorkbook(file) {
+  if (file.size > 30 * 1024 * 1024) throw new Error("This preview currently supports files up to 30 MiB. Larger-workbook streaming is planned next.");
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (extension === "csv") {
+    const rows = await new Promise((resolve, reject) => Papa.parse(file, {
+      header: true, dynamicTyping: true, skipEmptyLines: true,
+      complete: (result) => result.errors.length ? reject(new Error(result.errors[0].message)) : resolve(result.data),
+      error: reject,
+    }));
+    const columns = Object.keys(rows[0] || {});
+    return [{
+      name: "Data", rows, columns, format: "csv",
+      rowNumbers: rows.map((_, index) => index + 2),
+      columnNumbers: columns.map((_, index) => index + 1),
+      formulaCells: [], numberFormats: {},
+    }];
+  }
+  if (["xlsx", "xls", "xlsm", "xltx", "xltm"].includes(extension)) {
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: "array", cellDates: false, bookVBA: extension === "xlsm", cellFormula: true, cellNF: true });
+    const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
+    return workbook.SheetNames.map((name) => {
+      const worksheet = workbook.Sheets[name];
+      const range = worksheet["!ref"] ? XLSX.utils.decode_range(worksheet["!ref"]) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
+      const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null, raw: true, blankrows: true });
+      const columnCount = Math.max(0, range.e.c - range.s.c + 1);
+      const columns = uniqueHeaders(matrix[0] || [], columnCount);
+      const rows = matrix.slice(1).map((values) => {
+        const row = {};
+        columns.forEach((column, index) => { row[column] = values[index] ?? null; });
+        return row;
+      });
+      const formulaSet = new Set();
+      const lockedSet = new Set();
+      const formulaInventory = [];
+      const cachedErrors = [];
+      let formulaCount = 0;
+      let cachedErrorCount = 0;
+      const numberFormats = {};
+      Object.keys(worksheet).forEach((address) => {
+        if (address.startsWith("!")) return;
+        const cell = worksheet[address];
+        const coordinate = XLSX.utils.decode_cell(address);
+        const rowIndex = coordinate.r - range.s.r - 1;
+        const columnIndex = coordinate.c - range.s.c;
+        if (rowIndex >= 0 && columnIndex >= 0 && cell?.z) {
+          numberFormats[rowIndex + ":" + columnIndex] = cell.z;
+        }
+        if (cell?.f) {
+          formulaCount += 1;
+          if (formulaInventory.length < 500) {
+            formulaInventory.push({
+              cell: address,
+              formula: "=" + String(cell.f),
+              cachedValue: cell.w ?? cell.v ?? null,
+              hasCachedValue: cell.v !== undefined && cell.v !== null,
+              isCachedError: cell.t === "e",
+              formulaRange: typeof cell.F === "string" ? cell.F : null,
+            });
+          }
+          if (rowIndex >= 0 && columnIndex >= 0) {
+            formulaSet.add(rowIndex + ":" + columnIndex);
+            lockedSet.add(rowIndex + ":" + columnIndex);
+          }
+        }
+        if (cell?.t === "e") {
+          cachedErrorCount += 1;
+          if (cachedErrors.length < 100) {
+            cachedErrors.push({
+              cell: address,
+              value: cell.w ?? String(cell.v ?? "Excel error"),
+              hasFormula: Boolean(cell.f),
+            });
+          }
+        }
+        // SheetJS exposes array-formula ranges on cell.F. Protect every
+        // populated data cell in that range, including non-anchor spill cells.
+        if (typeof cell?.F === "string") {
+          try {
+            const formulaRange = XLSX.utils.decode_range(cell.F);
+            const firstRow = Math.max(formulaRange.s.r, range.s.r + 1);
+            const lastRow = Math.min(formulaRange.e.r, range.e.r);
+            const firstColumn = Math.max(formulaRange.s.c, range.s.c);
+            const lastColumn = Math.min(formulaRange.e.c, range.e.c);
+            for (let row = firstRow; row <= lastRow; row += 1) {
+              for (let column = firstColumn; column <= lastColumn; column += 1) {
+                const key = (row - range.s.r - 1) + ":" + (column - range.s.c);
+                formulaSet.add(key);
+                lockedSet.add(key);
+              }
+            }
+          } catch { /* An invalid formula range stays protected at its anchor. */ }
         }
       });
-      scene.add(gltf.scene);
-      loaded = true;
-      host.dataset.modelState = "ready";
-    }, undefined, () => {
-      host.dataset.modelState = "unavailable";
+      // A merged range can only be edited through its top-left anchor.
+      (worksheet["!merges"] || []).forEach((merge) => {
+        const firstRow = Math.max(merge.s.r, range.s.r + 1);
+        const lastRow = Math.min(merge.e.r, range.e.r);
+        const firstColumn = Math.max(merge.s.c, range.s.c);
+        const lastColumn = Math.min(merge.e.c, range.e.c);
+        for (let row = firstRow; row <= lastRow; row += 1) {
+          for (let column = firstColumn; column <= lastColumn; column += 1) {
+            if (row === merge.s.r && column === merge.s.c) continue;
+            lockedSet.add((row - range.s.r - 1) + ":" + (column - range.s.c));
+          }
+        }
+      });
+      return {
+        name, rows, columns, format: extension,
+        rowNumbers: rows.map((_, index) => range.s.r + index + 2),
+        columnNumbers: columns.map((_, index) => range.s.c + index + 1),
+        formulaCells: Array.from(formulaSet),
+        lockedCells: Array.from(lockedSet),
+        formulaCount,
+        formulaInventory,
+        formulaInventoryComplete: formulaCount <= formulaInventory.length,
+        cachedErrorCount,
+        cachedErrors,
+        numberFormats, date1904,
+      };
     });
-
-    let frame=0, pointer=0, target=0;
-    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.fov=w<620?44:38;camera.position.z=w<620?32:27.5;camera.updateProjectionMatrix();renderer.setSize(w,h);};
-    const onPointer=e=>{const rect=host.getBoundingClientRect();pointer=((e.clientX-rect.left)/Math.max(rect.width,1)-.5)*.12;};
-    host.addEventListener("pointermove",onPointer);window.addEventListener("resize",resize);
-    const observer=new ResizeObserver(resize);observer.observe(host);
-    const animate=()=>{frame=requestAnimationFrame(animate);if(!reduced){target+=(pointer-target)*.025;scene.rotation.y=target+Math.sin(performance.now()*.00012)*.009;if(loaded)oculusLight.intensity=34+Math.sin(performance.now()*.0005)*1.8;}renderer.render(scene,camera);};
-    resize();animate();
-    return ()=>{cancelAnimationFrame(frame);observer.disconnect();host.removeEventListener("pointermove",onPointer);window.removeEventListener("resize",resize);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});renderer.dispose();renderer.domElement.remove();};
-  },[]);
-  return <div className="observatory-canvas" ref={hostRef} role="img" aria-label="Forma-generated 3D observatory interior with circular rotunda, radial columns, oculus and monumental entrance" />;
+  }
+  throw new Error("Choose a CSV or Excel workbook.");
 }
 
-function parseFile(file) {
-  const ext=file.name.split(".").pop().toLowerCase();
-  if(ext==="csv") return new Promise((resolve,reject)=>Papa.parse(file,{header:true,dynamicTyping:true,skipEmptyLines:true,complete:r=>r.errors.length?reject(new Error(r.errors[0].message)):resolve(r.data),error:reject}));
-  if(ext==="xlsx"||ext==="xls") return file.arrayBuffer().then(buffer=>{const wb=XLSX.read(buffer,{type:"array",cellDates:true});const sheet=wb.Sheets[wb.SheetNames[0]];return sheet?XLSX.utils.sheet_to_json(sheet,{defval:null,raw:false}):[];});
-  return Promise.reject(new Error("Choose a CSV, XLSX or XLS file."));
-}
-const fmt=n=>new Intl.NumberFormat("en-IN",{maximumFractionDigits:2}).format(n);
+function App() {
+  const [page, setPage] = useState("overview");
+  const [dataset, setDataset] = useState(null);
+  const [activeSheet, setActiveSheet] = useState("");
+  const [tab, setTab] = useState("grid");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [history, setHistory] = useState({ past: [], future: [] });
+  const inputRef = useRef(null);
 
-export default function App(){
-  const [dataset,setDataset]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[query,setQuery]=useState(""),[view,setView]=useState("overview");
-  const inputRef=useRef(null);
-  const loadSample=useCallback(()=>{setDataset({name:"retail-performance-sample.csv",rows:sampleRows});setError("");setQuery("");setView("overview");requestAnimationFrame(()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"}));},[]);
-  const handleFile=useCallback(async file=>{if(!file)return;setBusy(true);setError("");try{const rows=await parseFile(file);if(!rows.length)throw new Error("This file contains no data rows.");setDataset({name:file.name,rows});setQuery("");setView("overview");requestAnimationFrame(()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"}));}catch(e){setError(e.message||"We couldn't read this file.");}finally{setBusy(false);}},[]);
-  const columns=useMemo(()=>dataset?.rows?.length?Object.keys(dataset.rows[0]):[],[dataset]);
-  const metrics=useMemo(()=>{if(!dataset)return null;const rows=dataset.rows;const missing=rows.reduce((t,r)=>t+columns.filter(c=>r[c]===null||r[c]===undefined||r[c]==="").length,0);const numeric=columns.filter(c=>rows.some(r=>typeof r[c]==="number"&&Number.isFinite(r[c]))).length;const categorical=columns.filter(c=>rows.some(r=>typeof r[c]==="string")).length;const duplicates=rows.length-new Set(rows.map(r=>JSON.stringify(r))).size;return{missing,numeric,categorical,duplicates,completeness:rows.length&&columns.length?Math.round((1-missing/(rows.length*columns.length))*100):0};},[dataset,columns]);
-  const filtered=useMemo(()=>{if(!dataset)return[];const q=query.trim().toLowerCase();return q?dataset.rows.filter(r=>columns.some(c=>String(r[c]??"").toLowerCase().includes(q))):dataset.rows;},[dataset,columns,query]);
-  const profile=useMemo(()=>!dataset?[]:columns.slice(0,12).map(c=>{const vals=dataset.rows.map(r=>r[c]).filter(v=>v!==null&&v!==undefined&&v!=="");const nums=vals.filter(v=>typeof v==="number"&&Number.isFinite(v));const unique=new Set(vals.map(String)).size;return{column:c,type:nums.length===vals.length?"Numeric":vals.some(v=>typeof v==="string"&&!Number.isNaN(Date.parse(v)))?"Date / text":"Category / text",filled:vals.length,unique,min:nums.length?Math.min(...nums):null,max:nums.length?Math.max(...nums):null};}),[dataset,columns]);
-  const trend=useMemo(()=>{if(!dataset)return null;const col=columns.find(c=>dataset.rows.some(r=>typeof r[c]==="number"&&Number.isFinite(r[c])));if(!col)return null;const vals=dataset.rows.slice(0,16).map(r=>Number(r[col])||0),max=Math.max(...vals,1);return{col,vals,max,points:vals.map((v,i)=>(i*240/Math.max(vals.length-1,1))+","+(74-v/max*60)).join(" ")};},[dataset,columns]);
-  const exportCsv=()=>{const csv=Papa.unparse(filtered);const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=dataset.name.replace(/\.[^.]+$/,"")+"-filtered.csv";a.click();URL.revokeObjectURL(url);};
-  const reset=()=>{setDataset(null);setError("");setQuery("");if(inputRef.current)inputRef.current.value="";};
-  const drop=e=>{e.preventDefault();handleFile(e.dataTransfer.files?.[0]);};
+  const currentSheet = dataset?.sheets?.find((sheet) => sheet.name === activeSheet) || null;
+  const rows = currentSheet?.rows || [];
+  const columns = useMemo(() => currentSheet?.columns || (rows.length ? Object.keys(rows[0]) : []), [currentSheet, rows]);
+  const metrics = useMemo(() => {
+    if (!rows.length || !columns.length) return { missing: 0, duplicates: 0, numeric: 0, completeness: 100 };
+    const total = rows.length * columns.length;
+    const missing = rows.reduce((sum, row) => sum + columns.filter((column) => row[column] === null || row[column] === undefined || row[column] === "").length, 0);
+    const duplicates = rows.length - new Set(rows.map((row) => JSON.stringify(row))).size;
+    const numeric = columns.filter((column) => rows.some((row) => typeof row[column] === "number" && Number.isFinite(row[column]))).length;
+    return { missing, duplicates, numeric, completeness: Math.round((1 - missing / total) * 100) };
+  }, [rows, columns]);
 
-  return <div className="site-shell">
-    <header className="topbar">
-      <a className="wordmark" href="#top" aria-label="DataSense home"><span className="brand-mark"><i/><b/></span><span className="wordmark-type">data<span>sense</span><small>THE DATA OBSERVATORY</small></span></a>
-      <nav className="desktop-nav"><a href="#experience">Experience</a><a href="#workspace">Workspace</a><a href="#chapters">The method</a></nav>
-      <div className="topbar-actions"><span className="privacy-note"><i/> LOCAL-FIRST PREVIEW</span><a className="capsule capsule-ink capsule-small" href="#workspace">Open workspace <ArrowUpRight size={14}/></a></div>
-      <button className="mobile-menu" aria-label="Jump to workspace" onClick={()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"})}><Menu size={19}/></button>
-    </header>
-    <main id="top">
-      <section className="hero-section" id="experience">
-        <div className="hero-grid">
-          <div className="hero-copy">
-            <div className="eyebrow"><span className="eyebrow-rule"/> A PLACE FOR CLEARER THINKING <span className="eyebrow-number">01 / 04</span></div>
-            <h1>Look closer.<br/><em>Find what matters.</em></h1>
-            <p className="hero-lede">A considered space to prepare, explore and understand your data. Start with the evidence. Follow the signal. Leave with a clearer view.</p>
-            <div className="hero-actions"><a className="capsule capsule-gold" href="#workspace">Enter the observatory <ArrowUpRight size={16}/></a><button className="capsule capsule-glass" onClick={loadSample}>Explore a sample <ArrowDownRight size={15}/></button></div>
-            <div className="hero-assurance"><span><Check size={12}/></span> YOUR FILE STAYS IN THIS BROWSER <i/> NO CLOUD UPLOAD IN THIS PREVIEW</div>
-          </div>
-          <div className="hero-visual">
-            <div className="visual-topline"><span>FIG. 01 — THE GRAND OBSERVATORY</span><span>DATA / IN PERSPECTIVE</span></div>
-            <ObservatoryScene/>
-            <div className="scene-coordinate">23° 01' N <b>·</b> 72° 34' E</div>
-            <div className="scene-caption"><span>THE ROTUNDA</span><span>01 — 04</span></div>
-            <div className="scene-index"><strong>DS</strong><small>OBSERVE<br/>WITH INTENT</small></div>
-          </div>
+  const openSample = useCallback(() => {
+    const sheets = SAMPLE_SHEETS.map((sheet) => {
+      const rows = sheet.rows.map((row) => ({ ...row }));
+      const columns = Object.keys(rows[0] || {});
+      return {
+        name: sheet.name, rows, columns,
+        originalRows: rows.map((row) => ({ ...row })),
+        rowNumbers: rows.map((_, index) => index + 2),
+        columnNumbers: columns.map((_, index) => index + 1),
+        formulaCells: [], format: "sample",
+      };
+    });
+    setDataset({
+      name: "Illustrative three-statement model.xlsx",
+      sourceFile: null, fileSize: null, format: "sample", edits: [], sheets,
+    });
+    setHistory({ past: [], future: [] });
+    setActiveSheet("Income Statement");
+    setPage("workbooks");
+    setTab("grid");
+    setQuery("");
+    setError("");
+  }, []);
+
+  const importFile = useCallback(async (file) => {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    try {
+      const parsedSheets = await parseWorkbook(file);
+      if (!parsedSheets.length) throw new Error("This file does not contain any worksheets.");
+      const sheets = parsedSheets.map((sheet) => ({
+        ...sheet,
+        originalRows: sheet.rows.map((row) => ({ ...row })),
+      }));
+      const first = sheets.find((sheet) => sheet.rows.length) || sheets[0];
+      const extension = file.name.split(".").pop()?.toLowerCase();
+      setDataset({ name: file.name, sourceFile: file, fileSize: file.size, format: extension, edits: [], sheets });
+      setHistory({ past: [], future: [] });
+      setActiveSheet(first.name);
+      setPage("workbooks");
+      setTab("grid");
+      setQuery("");
+    } catch (cause) {
+      setError(cause?.message || "The workbook could not be opened.");
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }, []);
+
+  const selectSheet = useCallback((name) => {
+    if (!dataset?.sheets?.some((sheet) => sheet.name === name)) return;
+    setActiveSheet(name);
+    setTab("grid");
+    setQuery("");
+  }, [dataset]);
+
+  const applyCellChanges = useCallback((changes) => {
+    const sheet = dataset?.sheets?.find((item) => item.name === activeSheet);
+    if (!sheet) return;
+    const locked = new Set(sheet.lockedCells || sheet.formulaCells || []);
+    const operationChanges = changes.flatMap((change) => {
+      const columnIndex = sheet.columns.indexOf(change.column);
+      if (columnIndex < 0 || locked.has(change.rowIndex + ":" + columnIndex)) return [];
+      const before = sheet.rows[change.rowIndex]?.[change.column];
+      if (Object.is(before, change.value)) return [];
+      const sourceRow = sheet.rowNumbers?.[change.rowIndex];
+      const sourceColumn = sheet.columnNumbers?.[columnIndex];
+      const cellRef = sourceRow && sourceColumn
+        ? XLSX.utils.encode_cell({ r: sourceRow - 1, c: sourceColumn - 1 })
+        : null;
+      return [{
+        rowIndex: change.rowIndex,
+        column: change.column,
+        before,
+        after: change.value,
+        originalValue: sheet.originalRows?.[change.rowIndex]?.[change.column] ?? null,
+        cell: cellRef,
+      }];
+    });
+    if (!operationChanges.length) return;
+    const operation = { sheetName: activeSheet, changes: operationChanges };
+    setDataset((current) => {
+      if (!current) return current;
+      const nextSheets = current.sheets.map((item) => {
+        if (item.name !== activeSheet) return item;
+        const rows = item.rows.map((row) => ({ ...row }));
+        operationChanges.forEach((change) => {
+          rows[change.rowIndex] = { ...rows[change.rowIndex], [change.column]: change.after };
+        });
+        return { ...item, rows };
+      });
+      const edits = new Map((current.edits || []).map((edit) => [edit.sheet + "!" + edit.cell, edit]));
+      operationChanges.forEach((change) => {
+        if (!change.cell) return;
+        const key = activeSheet + "!" + change.cell;
+        if (Object.is(change.after, change.originalValue)) edits.delete(key);
+        else edits.set(key, { sheet: activeSheet, cell: change.cell, value: change.after });
+      });
+      return { ...current, sheets: nextSheets, edits: Array.from(edits.values()) };
+    });
+    setHistory((current) => ({
+      past: [...current.past, operation].slice(-100),
+      future: [],
+    }));
+  }, [activeSheet, dataset]);
+
+  const applyHistoryOperation = useCallback((operation, valueKey) => {
+    setDataset((current) => {
+      if (!current) return current;
+      const nextSheets = current.sheets.map((sheet) => {
+        if (sheet.name !== operation.sheetName) return sheet;
+        const rows = sheet.rows.map((row) => ({ ...row }));
+        operation.changes.forEach((change) => {
+          rows[change.rowIndex] = { ...rows[change.rowIndex], [change.column]: change[valueKey] };
+        });
+        return { ...sheet, rows };
+      });
+      const edits = new Map((current.edits || []).map((edit) => [edit.sheet + "!" + edit.cell, edit]));
+      operation.changes.forEach((change) => {
+        if (!change.cell) return;
+        const key = operation.sheetName + "!" + change.cell;
+        const value = change[valueKey];
+        if (Object.is(value, change.originalValue)) edits.delete(key);
+        else edits.set(key, { sheet: operation.sheetName, cell: change.cell, value });
+      });
+      return { ...current, sheets: nextSheets, edits: Array.from(edits.values()) };
+    });
+  }, []);
+
+  const undo = useCallback(() => {
+    const operation = history.past[history.past.length - 1];
+    if (!operation) return;
+    applyHistoryOperation(operation, "before");
+    setHistory((current) => ({
+      past: current.past.slice(0, -1),
+      future: [operation, ...current.future],
+    }));
+  }, [history, applyHistoryOperation]);
+
+  const redo = useCallback(() => {
+    const operation = history.future[0];
+    if (!operation) return;
+    applyHistoryOperation(operation, "after");
+    setHistory((current) => ({
+      past: [...current.past, operation].slice(-100),
+      future: current.future.slice(1),
+    }));
+  }, [history, applyHistoryOperation]);
+
+  const exportCsv = useCallback(() => {
+    if (!rows.length) return;
+    const csv = Papa.unparse(rows);
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = dataset.name.replace(/\.[^.]+$/, "") + "-" + activeSheet.replace(/[^a-z0-9]+/gi, "-") + ".csv";
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, [rows, dataset, activeSheet]);
+
+  const exportWorkbook = useCallback(async () => {
+    if (!dataset?.sourceFile || !dataset.edits?.length || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const body = new FormData();
+      body.append("file", dataset.sourceFile, dataset.sourceFile.name);
+      body.append("changes", JSON.stringify(dataset.edits));
+      const base = import.meta.env.VITE_DATASENSE_API_URL || "";
+      const response = await fetch(base + "/api/workbooks/export", { method: "POST", body });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.detail || ("Workbook export failed (" + response.status + ")."));
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const extension = dataset.name.includes(".") ? dataset.name.slice(dataset.name.lastIndexOf(".")) : ".xlsx";
+      const stem = dataset.name.slice(0, dataset.name.length - extension.length);
+      anchor.href = url;
+      anchor.download = stem + "-edited" + extension;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) {
+      setError(cause?.message?.includes("fetch")
+        ? "The local DataSense engine is not running. Start it with npm run api from the frontend directory."
+        : cause?.message || "The workbook could not be exported.");
+    } finally {
+      setBusy(false);
+    }
+  }, [dataset, busy]);
+
+  const closeWorkbook = () => {
+    setDataset(null);
+    setHistory({ past: [], future: [] });
+    setActiveSheet("");
+    setQuery("");
+    setPage("overview");
+    setTab("grid");
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const isEditingText = ["INPUT", "TEXTAREA"].includes(event.target?.tagName) || event.target?.isContentEditable;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "o") {
+        event.preventDefault();
+        inputRef.current?.click();
+      }
+      if (!isEditingText && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo(); else undo();
+      }
+      if (!isEditingText && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        redo();
+      }
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo]);
+
+  const navButton = (id, icon, label, disabled = false) => (
+    <button
+      key={id}
+      className={"ds-nav-item " + (page === id ? "active" : "") + (disabled ? " disabled" : "")}
+      onClick={() => { if (!disabled) { setPage(id); setSidebarOpen(false); } }}
+      disabled={disabled}
+      title={disabled ? label + " — planned" : label}
+    >
+      {icon}<span>{label}</span>{disabled && <small>SOON</small>}
+    </button>
+  );
+
+  const uploadControl = () => (
+    <button className="ds-button ds-button-primary" onClick={() => inputRef.current?.click()} disabled={busy}>
+      <FileUp size={16}/>{busy ? "Opening…" : "Import workbook"}
+    </button>
+  );
+
+  return (
+    <div className="ds-app">
+      <aside className={"ds-sidebar " + (sidebarOpen ? "open" : "")}>
+        <div className="ds-brand">
+          <div className="ds-brand-symbol"><img src="/datasense-mark.svg" alt="" /></div>
+          <div><strong>DataSense</strong><small>FINANCIAL WORKBENCH</small></div>
+          <button className="ds-sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close navigation"><X size={17}/></button>
         </div>
-        <div className="hero-bottomline"><span>AN EXHIBITION OF EVIDENCE, PATTERN & PERSPECTIVE</span><a href="#workspace">SCROLL TO EXPLORE <ArrowDownRight size={13}/></a><span>EST. MMXXVI</span></div>
-      </section>
-      <section className="method-strip">
-        <div className="strip-heading"><span>THE OBSERVATORY METHOD</span><span>01 — 03</span></div>
-        <div className="method-steps">
-          <article><span>01</span><div><h2>Observe</h2><p>Begin with the shape of the evidence.</p></div><Search size={19}/></article>
-          <article><span>02</span><div><h2>Interpret</h2><p>Look for relationships, gaps and context.</p></div><Activity size={19}/></article>
-          <article><span>03</span><div><h2>Understand</h2><p>Turn what you find into a clearer next step.</p></div><Sparkles size={19}/></article>
+
+        <div className="ds-nav-group">
+          <div className="ds-nav-label">WORKSPACE</div>
+          {navButton("overview", <LayoutDashboard size={17}/>, "Overview")}
+          {navButton("workbooks", <FileSpreadsheet size={17}/>, "Workbooks")}
         </div>
-      </section>
-      <section className="workspace-section" id="workspace">
-        <div className="workspace-heading"><div><div className="eyebrow light-eyebrow"><span className="eyebrow-rule"/> THE WORKING OBSERVATORY / 01</div><h2>Bring the evidence<br/><em>into focus.</em></h2></div><p>Open a CSV or Excel file, or use the sample to explore the current browser-based preview. Your original file remains untouched.</p></div>
-        {!dataset?<div className="upload-layout">
-          <div className="upload-intro"><span className="upload-index">01 / BEGIN WITH A DATASET</span><h3>Every good discovery<br/>starts with a closer look.</h3><p>Choose a local file. DataSense will read its rows in this browser and surface an initial profile.</p><div className="supported-formats"><span>CSV</span><span>XLSX</span><span>XLS</span><span>LOCAL PROCESSING</span></div></div>
-          <div className="upload-card" onDragOver={e=>e.preventDefault()} onDrop={drop}>
-            <div className="upload-card-top"><span>DATA INTAKE / 001</span><span><i/> READY</span></div><div className="upload-emblem"><UploadCloud size={26} strokeWidth={1.35}/></div><h3>{busy?"Reading your file…":"Place your dataset here."}</h3><p>Drag and drop, or choose a file from your device.</p><button className="capsule capsule-ink" onClick={()=>inputRef.current?.click()} disabled={busy}>{busy?"Reading file…":"Choose a file"} <FileUp size={15}/></button><div className="upload-or"><span/> OR <span/></div><button className="sample-link" onClick={loadSample}>Explore the sample dataset <ArrowUpRight size={14}/></button><input ref={inputRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={e=>handleFile(e.target.files?.[0])}/>{error&&<div className="error-message" role="alert">{error}</div>}<div className="upload-card-foot"><span>PRIVATE BY DESIGN</span><span>NO CLOUD UPLOAD</span></div>
+        <div className="ds-nav-group">
+          <div className="ds-nav-label">ANALYSIS</div>
+          {navButton("reconciliation", <Layers3 size={17}/>, "Reconciliation", true)}
+          {navButton("banking", <BarChart3 size={17}/>, "Banking models", true)}
+          {navButton("quant", <Activity size={17}/>, "Quant research", true)}
+        </div>
+
+        <div className="ds-sidebar-divider"/>
+        <div className="ds-sidebar-section">
+          <div className="ds-nav-label">OPEN WORKBOOK</div>
+          {dataset ? (
+            <button className="ds-open-file" onClick={() => { setPage("workbooks"); setSidebarOpen(false); }}>
+              <span className="ds-open-file-icon"><FileSpreadsheet size={15}/></span>
+              <span><strong>{dataset.name}</strong><small>{dataset.sheets.length} sheets · local session</small></span>
+            </button>
+          ) : (
+            <div className="ds-sidebar-empty"><FolderOpen size={16}/><span>No workbook open</span></div>
+          )}
+        </div>
+
+        <div className="ds-sidebar-bottom">
+          <div className="ds-local-card">
+            <div className="ds-local-title"><span className="ds-status-dot"/> LOCAL ENVIRONMENT</div>
+            <strong>Your files stay on this device.</strong>
+            <span>Core workbook preview requires no cloud account or AI.</span>
           </div>
-        </div>:<div className="dataset-workspace">
-          <div className="dataset-topbar"><div className="dataset-file"><span className="file-symbol"><FileSpreadsheet size={17}/></span><div><strong>{dataset.name}</strong><small>Loaded in this browser · source file unchanged</small></div></div><div className="dataset-actions"><button className="capsule capsule-quiet capsule-small" onClick={exportCsv}><Download size={14}/> Export filtered CSV</button><button className="icon-button" aria-label="Close dataset" onClick={reset}><X size={17}/></button></div></div>
-          <div className="dataset-tabs" role="tablist"><button className={view==="overview"?"active":""} onClick={()=>setView("overview")}><Activity size={14}/> Overview</button><button className={view==="fields"?"active":""} onClick={()=>setView("fields")}><Layers3 size={14}/> Field profile</button><button className={view==="records"?"active":""} onClick={()=>setView("records")}><Table2 size={14}/> Records</button></div>
-          <div className="metric-grid"><article className="metric-card"><span>RECORDS</span><strong>{fmt(dataset.rows.length)}</strong><small>Rows detected</small></article><article className="metric-card"><span>FIELDS</span><strong>{fmt(columns.length)}</strong><small>{metrics.numeric} numeric fields</small></article><article className="metric-card"><span>COMPLETENESS</span><strong>{metrics.completeness}%</strong><small>{fmt(metrics.missing)} empty cells</small></article><article className="metric-card"><span>DUPLICATES</span><strong>{fmt(metrics.duplicates)}</strong><small>Exact duplicate rows</small></article></div>
-          {view==="overview"&&<div className="analysis-grid"><article className="analysis-card"><div className="analysis-card-head"><div><span>QUICK LOOK / NUMERIC SIGNAL</span><h3>{trend?trend.col:"No numeric field detected"}</h3></div><span className="chart-label">FIRST {trend?trend.vals.length:0} ROWS</span></div>{trend?<div className="sparkline-wrap"><svg viewBox="0 0 240 88" role="img" aria-label={"Preview trend for "+trend.col}><defs><linearGradient id="signalFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#b8a16a" stopOpacity=".35"/><stop offset="100%" stopColor="#b8a16a" stopOpacity="0"/></linearGradient></defs><polygon points={"0,88 "+trend.points+" 240,88"} fill="url(#signalFill)"/><polyline points={trend.points} fill="none" stroke="#b8a16a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-axis"><span>ROW 01</span><span>ROW {String(trend.vals.length).padStart(2,"0")}</span></div></div>:<p className="empty-note">Add a numeric column to see a quick visual profile.</p>}<div className="analysis-card-foot"><span>DESCRIPTIVE PREVIEW</span><span>{trend?"MAX "+fmt(trend.max):"—"}</span></div></article><article className="analysis-card profile-card"><div className="analysis-card-head"><div><span>DATASET COMPOSITION</span><h3>Field overview</h3></div><Database size={18}/></div><div className="composition-list"><div><span>Numeric fields</span><strong>{metrics.numeric}</strong></div><div><span>Text / category fields</span><strong>{metrics.categorical}</strong></div><div><span>Empty cells</span><strong>{fmt(metrics.missing)}</strong></div><div><span>Completeness</span><strong>{metrics.completeness}%</strong></div></div><div className="analysis-card-foot"><span>BASED ON ALL ROWS</span><span>{columns.length} FIELDS</span></div></article></div>}
-          {view==="fields"&&<div className="profile-table-wrap"><table className="data-table"><thead><tr><th>FIELD</th><th>DETECTED TYPE</th><th>FILLED</th><th>UNIQUE</th><th>MINIMUM</th><th>MAXIMUM</th></tr></thead><tbody>{profile.map(p=><tr key={p.column}><td className="field-name">{p.column}</td><td><span className="type-chip">{p.type}</span></td><td>{fmt(p.filled)}</td><td>{fmt(p.unique)}</td><td>{p.min===null?"—":fmt(p.min)}</td><td>{p.max===null?"—":fmt(p.max)}</td></tr>)}</tbody></table><p className="table-note">Showing up to 12 fields. Numeric ranges use finite numeric values.</p></div>}
-          {view==="records"&&<div className="records-card"><div className="records-toolbar"><div><span className="section-kicker">RECORD EXPLORER</span><h3>Search your rows.</h3></div><label className="search-field"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search every field…"/><span>{filtered.length}</span></label></div><div className="profile-table-wrap"><table className="data-table"><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{filtered.slice(0,100).map((r,i)=><tr key={i}>{columns.map(c=><td key={c}>{r[c]===null||r[c]===undefined||r[c]===""?<span className="null-value">—</span>:String(r[c])}</td>)}</tr>)}</tbody></table></div><div className="records-foot"><span>SHOWING {Math.min(filtered.length,100)} OF {filtered.length} MATCHING ROWS</span><button className="sample-link" onClick={()=>setQuery("")}><RotateCcw size={13}/> Clear search</button></div></div>}
-        </div>}
-      </section>
-      <section className="chapters-section" id="chapters"><div className="chapters-heading"><div><span className="eyebrow"><span className="eyebrow-rule"/> THE EXHIBITION / 04 CHAPTERS</span><h2>From observation<br/>to <em>understanding.</em></h2></div><p>Every stage has a purpose. The next useful action should feel obvious — and the evidence should stay close at hand.</p></div><div className="chapter-grid"><article><span>01 / STRUCTURE</span><Database size={20}/><h3>Understand the shape.</h3><p>See what is present, what is missing and how each field behaves.</p><b>PROFILE</b></article><article><span>02 / PREPARATION</span><Layers3 size={20}/><h3>Prepare with confidence.</h3><p>Review data quality and understand the impact of each change.</p><b>REFINE</b></article><article><span>03 / DISCOVERY</span><Activity size={20}/><h3>Find the relationships.</h3><p>Explore distributions, patterns and connections in the evidence.</p><b>EXPLORE</b></article><article><span>04 / INTERPRETATION</span><Sparkles size={20}/><h3>Ask better questions.</h3><p>Build a grounded explanation from the data you can inspect.</p><b>INTERPRET</b></article></div></section>
-    </main>
-    <footer className="footer"><a className="wordmark" href="#top"><span className="brand-mark"><i/><b/></span><span className="wordmark-type">data<span>sense</span><small>THE DATA OBSERVATORY</small></span></a><span>LOOK CLOSER. FIND WHAT MATTERS.</span><span>BUILT FOR CLARITY · 2026</span></footer>
-  </div>;
+          <div className="ds-sidebar-meta"><span>DATASENSE</span><span>0.2 / WORKBENCH</span></div>
+        </div>
+      </aside>
+
+      <div className="ds-main">
+        <header className="ds-topbar">
+          <div className="ds-topbar-left">
+            <button className="ds-mobile-menu" onClick={() => setSidebarOpen((value) => !value)} aria-label="Open navigation"><Menu size={19}/></button>
+            <div className="ds-breadcrumb"><span>DATASENSE</span><b>/</b><strong>{page === "overview" ? "Overview" : "Workbooks"}</strong>{dataset && page === "workbooks" && <><b>/</b><span className="ds-breadcrumb-file">{dataset.name}</span></>}</div>
+          </div>
+          <div className="ds-topbar-actions">
+            <div className="ds-local-pill"><ShieldCheck size={14}/><span>LOCAL MODE</span></div>
+            <button className="ds-icon-button" title="Search workbook (Ctrl+O imports a file)" onClick={() => { setPage("workbooks"); requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus()); }} disabled={!dataset}><Search size={17}/></button>
+            {uploadControl()}
+          </div>
+        </header>
+
+        <main className="ds-content">
+          {page === "overview" && (
+            <section className="ds-overview">
+              <div className="ds-page-heading">
+                <div>
+                  <div className="ds-eyebrow"><span/> FINANCIAL DATA, IN CLEAR VIEW</div>
+                  <h1>Make the numbers<br/><em>make sense.</em></h1>
+                  <p>One focused workspace for financial models, market data and investment research. Start with the workbook. Follow the evidence.</p>
+                </div>
+                <div className="ds-heading-note"><div className="ds-heading-note-icon"><LockKeyhole size={18}/></div><div><strong>Private by design</strong><span>Files are processed locally. Cloud and AI features are optional.</span></div></div>
+              </div>
+
+              <div className="ds-overview-grid">
+                <div className="ds-import-card" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); importFile(event.dataTransfer.files?.[0]); }}>
+                  <div className="ds-card-topline"><span>01 / DATA INTAKE</span><span className="ds-ready"><i/> READY FOR A WORKBOOK</span></div>
+                  <div className="ds-import-icon"><FileSpreadsheet size={25}/></div>
+                  <h2>Bring a workbook<br/>into your workspace.</h2>
+                  <p>Open Excel or CSV files. Review every sheet, inspect formulas and work with the data without uploading it to a cloud service.</p>
+                  <div className="ds-import-actions">{uploadControl()}<span>or drag a file into this area</span></div>
+                  <div className="ds-formats"><span>XLSX</span><span>XLSM</span><span>XLS</span><span>CSV</span><kbd>CTRL + O</kbd></div>
+                  {error && <div className="ds-error" role="alert">{error}</div>}
+                </div>
+
+                <div className="ds-sample-card">
+                  <div className="ds-sample-kicker">START WITH A WORKING EXAMPLE</div>
+                  <div className="ds-sample-illustration" aria-hidden="true">
+                    <div className="ds-paper-sheet"><span/><span/><span/><span/><span/><span/></div>
+                    <div className="ds-mini-chart"><i/><i/><i/><i/><i/><i/><i/></div>
+                    <div className="ds-sample-stamp">MODEL<br/>01</div>
+                  </div>
+                  <h3>Explore a three-statement model.</h3>
+                  <p>A small illustrative workbook with income statement, balance sheet and cash flow sheets.</p>
+                  <button className="ds-text-button" onClick={openSample}>Open sample model <ArrowRight size={15}/></button>
+                </div>
+              </div>
+
+              <div className="ds-section-heading"><div><span>THE WORKSPACE</span><h2>Built around the work.</h2></div><span>CORE TOOLS / IN DEVELOPMENT</span></div>
+              <div className="ds-tools-grid">
+                <article className="ds-tool-card ready"><div className="ds-tool-icon"><Table2 size={18}/></div><div className="ds-tool-state">AVAILABLE</div><h3>Workbook intelligence</h3><p>Inspect sheets, review structure, filter data and work directly in a virtualized grid.</p><span>OPEN WORKBOOKS <ArrowUpRight size={13}/></span></article>
+                <article className="ds-tool-card"><div className="ds-tool-icon red"><Layers3 size={18}/></div><div className="ds-tool-state">NEXT MODULE</div><h3>Reconciliation studio</h3><p>Compare datasets, resolve exceptions and trace mismatches to source records.</p><span>IN THE ROADMAP</span></article>
+                <article className="ds-tool-card"><div className="ds-tool-icon sage"><BarChart3 size={18}/></div><div className="ds-tool-state">NEXT MODULE</div><h3>Financial & quant analysis</h3><p>Build valuation, model checks, portfolio analytics and reproducible research.</p><span>IN THE ROADMAP</span></article>
+              </div>
+              <div className="ds-bottom-note"><div><ShieldCheck size={16}/><span><strong>Local first.</strong> No cloud account, remote AI or external upload is required for the current workbook workflow.</span></div><span>DATASENSE / 2026</span></div>
+            </section>
+          )}
+
+          {page === "workbooks" && (
+            <section className="ds-workbooks">
+              {!dataset ? (
+                <>
+                  <div className="ds-page-title-row"><div><div className="ds-eyebrow"><span/> WORKSPACE / 01</div><h1>Workbooks</h1><p>Open a workbook to inspect its structure and work with its sheets.</p></div>{uploadControl()}</div>
+                  <div className="ds-empty-workbooks">
+                    <div className="ds-empty-mark"><FileSpreadsheet size={27}/></div>
+                    <h2>No workbook is open.</h2>
+                    <p>Import a local Excel workbook or open the illustrative model to begin.</p>
+                    <div><button className="ds-button ds-button-primary" onClick={() => inputRef.current?.click()}><FileUp size={16}/> Import workbook</button><button className="ds-button ds-button-light" onClick={openSample}>Open sample model</button></div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="ds-page-title-row ds-workbook-title-row">
+                    <div><div className="ds-eyebrow"><span/> WORKBOOK / ACTIVE SESSION</div><h1>{dataset.name}</h1><p>{dataset.fileSize ? bytes(dataset.fileSize) + " · " : "Illustrative sample · "}{dataset.sheets.length} worksheets · original source remains untouched</p></div>
+                    <div className="ds-title-actions">
+                      <button className="ds-button ds-button-light" onClick={undo} disabled={!history.past.length} title="Undo (Ctrl+Z)"><Undo2 size={15}/> Undo</button>
+                      <button className="ds-button ds-button-light" onClick={redo} disabled={!history.future.length} title="Redo (Ctrl+Y)"><Redo2 size={15}/> Redo</button>
+                      <button className="ds-button ds-button-light" onClick={exportCsv} disabled={!rows.length}><Download size={15}/> Export sheet CSV</button>
+                      {["xlsx", "xlsm", "xltx", "xltm"].includes(dataset.format) && (
+                        <button className="ds-button ds-button-primary" onClick={exportWorkbook} disabled={!dataset.edits?.length || busy} title={dataset.edits?.length ? "Export a separate edited workbook copy" : "Edit a cell to enable workbook export"}>
+                          <Save size={15}/>{busy ? "Exporting…" : "Export edited workbook"}
+                        </button>
+                      )}
+                      <button className="ds-button ds-button-light" onClick={closeWorkbook}><X size={15}/> Close workbook</button>
+                    </div>
+                  </div>
+
+                  <div className="ds-workbook-status">
+                    <div><span className="ds-status-dot"/><strong>OPEN IN LOCAL SESSION</strong><span>{dataset.edits?.length || 0} pending cell edits · original file remains unchanged.</span></div>
+                    <span>{activeSheet.toUpperCase()}</span>
+                  </div>
+
+                  <div className="ds-sheet-tabs" role="tablist" aria-label="Workbook worksheets">
+                    {dataset.sheets.map((sheet, index) => (
+                      <button key={sheet.name} role="tab" aria-selected={activeSheet === sheet.name} className={activeSheet === sheet.name ? "active" : ""} onClick={() => selectSheet(sheet.name)}>
+                        <Table2 size={14}/><span>{sheet.name}</span><small>{fmt(sheet.rows.length)} rows</small>{index === 0 && <i/>}
+                      </button>
+                    ))}
+                    <div className="ds-sheet-meta">{dataset.sheets.length} SHEETS</div>
+                  </div>
+
+                  <div className="ds-stat-row">
+                    <article><span>RECORDS</span><strong>{fmt(rows.length)}</strong><small>In active worksheet</small></article>
+                    <article><span>FIELDS</span><strong>{fmt(columns.length)}</strong><small>{metrics.numeric} numeric columns</small></article>
+                    <article><span>COMPLETENESS</span><strong>{metrics.completeness}%</strong><small>{fmt(metrics.missing)} missing cells</small></article>
+                    <article><span>DUPLICATES</span><strong>{fmt(metrics.duplicates)}</strong><small>Exact duplicate rows</small></article>
+                  </div>
+
+                  <div className="ds-data-panel">
+                    <div className="ds-panel-toolbar">
+                      <div className="ds-view-tabs" role="tablist" aria-label="Workbook views">
+                        <button className={tab === "grid" ? "active" : ""} onClick={() => setTab("grid")}><Table2 size={14}/> Data grid</button>
+                        <button className={tab === "fields" ? "active" : ""} onClick={() => setTab("fields")}><Database size={14}/> Field profile</button>
+                        <button className={tab === "diagnostics" ? "active" : ""} onClick={() => setTab("diagnostics")}><FileCheck2 size={14}/> Diagnostics</button>
+                      </div>
+                      <div className="ds-panel-actions">
+                        {tab === "grid" && <label className="ds-search"><Search size={15}/><input id="ds-global-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search all fields…"/><kbd>/</kbd></label>}
+                        {tab === "grid" && <button className="ds-utility-button" onClick={() => setQuery("")}><Filter size={14}/> Clear search</button>}
+                      </div>
+                    </div>
+
+                    {tab === "grid" && (
+                      <>
+                        <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
+                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.lockedCells || currentSheet?.formulaCells || []} formulaCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false}/>
+                        <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>{dataset.edits?.length ? "FORMULA RESULTS MAY BE STALE · RECALCULATE IN EXCEL" : "FORMULA CELLS LOCKED · CACHED RESULTS SHOWN"}</span></div>
+                      </>
+                    )}
+
+                    {tab === "fields" && (
+                      <div className="ds-field-view">
+                        <div className="ds-field-intro"><div><span>FIELD CATALOG</span><h2>Understand each column.</h2></div><p>Basic column profiling for the active worksheet. More advanced formula and dependency analysis is in development.</p></div>
+                        {columns.length ? (
+                          <div className="ds-field-table-wrap"><table className="ds-field-table">
+                            <thead><tr><th>FIELD NAME</th><th>DETECTED TYPE</th><th>NON-EMPTY</th><th>UNIQUE</th><th>MINIMUM</th><th>MAXIMUM</th></tr></thead>
+                            <tbody>{columns.map((column) => {
+                              const values = rows.map((row) => row[column]).filter((value) => value !== null && value !== undefined && value !== "");
+                              const numbers = values.filter((value) => typeof value === "number" && Number.isFinite(value));
+                              const type = numbers.length === values.length ? "Numeric" : values.some((value) => typeof value === "string" && !Number.isNaN(Date.parse(value))) ? "Date / text" : "Category / text";
+                              return <tr key={column}><td><strong>{column}</strong></td><td><span className="ds-type-chip">{type}</span></td><td>{fmt(values.length)}</td><td>{fmt(new Set(values.map(String)).size)}</td><td>{numbers.length ? fmt(Math.min(...numbers)) : "—"}</td><td>{numbers.length ? fmt(Math.max(...numbers)) : "—"}</td></tr>;
+                            })}</tbody>
+                          </table></div>
+                        ) : <p className="ds-no-fields">No tabular fields were detected in this worksheet.</p>}
+                      </div>
+                    )}
+
+                    {tab === "diagnostics" && (
+                      <div className="ds-diagnostics-view">
+                        <div className="ds-field-intro"><div><span>WORKBOOK INTEGRITY</span><h2>Inspect the structure.</h2></div><p>Run local finance data checks alongside workbook and formula diagnostics. Source files remain unchanged.</p></div>
+                        <FinanceDataHealthPanel rows={rows} columns={columns}/>
+                        <WorkbookAuditPanel file={dataset.sourceFile} sheets={dataset.sheets} activeSheet={activeSheet} onSelectSheet={selectSheet} formulaInventory={currentSheet?.formulaInventory || []} formulaCount={currentSheet?.formulaCount || 0} formulaInventoryComplete={currentSheet?.formulaInventoryComplete ?? true} cachedErrors={currentSheet?.cachedErrors || []} cachedErrorCount={currentSheet?.cachedErrorCount || 0}/>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+              {error && <div className="ds-error" role="alert">{error}</div>}
+            </section>
+          )}
+        </main>
+
+        <footer className="ds-footer"><span>DATASENSE / FINANCIAL WORKBENCH</span><span><LockKeyhole size={12}/> LOCAL PROCESSING · AI OPTIONAL</span><span>BUILD 0.2</span></footer>
+      </div>
+      <input ref={inputRef} type="file" accept=".csv,.xlsx,.xls,.xlsm,.xltx,.xltm" hidden onChange={(event) => importFile(event.target.files?.[0])}/>
+      {sidebarOpen && <button className="ds-sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-label="Close navigation overlay"/>}
+    </div>
+  );
 }
+
+export default App;
