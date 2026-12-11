@@ -29,6 +29,15 @@ def test_finance_validation_api_returns_market_data_health():
     assert any(item["code"] == "duplicate_ticker_date" for item in result["market_data"]["issues"])
     assert "stale_prices" in result
 
+def test_finance_validation_api_checks_return_series_when_present():
+    payload = FinanceValidationRequest(records=[
+        {"ticker": "ABC", "date": "2026-01-02", "close": 10, "returns": 0.05},
+        {"ticker": "ABC", "date": "2026-01-05", "close": 9, "returns": -1.2},
+    ])
+    result = validate_finance_dataset(payload)
+    assert result["return_checks"]["valid"] is False
+    assert any(item["code"] == "return_below_minus_100_percent" for item in result["return_checks"]["issues"])
+
 
 def test_finance_validation_api_uses_explicit_calendar_only():
     records = [
