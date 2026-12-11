@@ -8,6 +8,7 @@ import {
   Filter, Layers3, LockKeyhole, Undo2, Redo2, Save,
 } from "lucide-react";
 import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
+import FinanceDataHealthPanel from "./components/FinanceDataHealthPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
 
 const SAMPLE_SHEETS = [
@@ -655,7 +656,8 @@ function App() {
 
                     {tab === "diagnostics" && (
                       <div className="ds-diagnostics-view">
-                        <div className="ds-field-intro"><div><span>WORKBOOK INTEGRITY</span><h2>Inspect the structure.</h2></div><p>The local engine scans workbook metadata and formula cells. It does not calculate formulas or alter the source file.</p></div>
+                        <div className="ds-field-intro"><div><span>WORKBOOK INTEGRITY</span><h2>Inspect the structure.</h2></div><p>Run local finance data checks alongside workbook and formula diagnostics. Source files remain unchanged.</p></div>
+                        <FinanceDataHealthPanel rows={rows} columns={columns}/>
                         <WorkbookAuditPanel file={dataset.sourceFile} sheets={dataset.sheets} activeSheet={activeSheet} onSelectSheet={selectSheet} formulaInventory={currentSheet?.formulaInventory || []} formulaCount={currentSheet?.formulaCount || 0} formulaInventoryComplete={currentSheet?.formulaInventoryComplete ?? true} cachedErrors={currentSheet?.cachedErrors || []} cachedErrorCount={currentSheet?.cachedErrorCount || 0}/>
                       </div>
                     )}
