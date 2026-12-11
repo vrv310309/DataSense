@@ -29,6 +29,14 @@ def workbook_bytes() -> bytes:
     model["G1"] = "=[1]Prices!A1*2"
     model["H1"] = "=OFFSET(A1,0,1)"
     model["I1"] = "=SUM(A1:D1)*TaxRate"
+    model["A2"] = 1
+    model["B2"] = "=A2+1"
+    model["C2"] = "=B2+2"
+    model["D2"] = "=C2+1"
+    model["A3"] = 5
+    model["B3"] = "=A3*2"
+    model["C3"] = 55
+    model["D3"] = "=C3*2"
     loop = wb.create_sheet("Loop")
     loop["A1"] = "=B1+1"
     loop["B1"] = "=A1+1"
@@ -52,6 +60,14 @@ def test_audit_flags_formula_risks_without_recalculation():
     assert by_code(report, "circular_reference")
     assert report["calculation_state"]["recalculated"] is False
     assert report["summary"]["formula_count"] >= 8
+
+
+def test_formula_pattern_and_hardcode_checks_identify_review_candidates():
+    report = audit_workbook("model.xlsx", workbook_bytes())
+    inconsistent = {(item["sheet"], item["cell"]) for item in by_code(report, "inconsistent_formula")}
+    hardcoded = {(item["sheet"], item["cell"]) for item in by_code(report, "hardcoded_value_in_formula_range")}
+    assert ("Model", "C2") in inconsistent
+    assert ("Model", "C3") in hardcoded
 
 
 def test_named_range_resolves_and_trace_returns_precedents():
