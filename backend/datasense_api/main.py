@@ -1,7 +1,6 @@
 """Loopback-only FastAPI entry point for DataSense."""
 from __future__ import annotations
 
-import os
 import logging
 import json
 from io import BytesIO
@@ -14,9 +13,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .workbooks import WorkbookInspectionError, inspect_workbook
 from .workbook_edits import WorkbookEditError, apply_workbook_edits
+from .main_limits import MAX_UPLOAD_BYTES
+from .audit_routes import router as audit_router
 
 logger = logging.getLogger("datasense.api")
-MAX_UPLOAD_BYTES = int(os.environ.get("DATASENSE_MAX_UPLOAD_BYTES", str(30 * 1024 * 1024)))
 
 app = FastAPI(
     title="DataSense Local API",
@@ -39,6 +39,8 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
+app.include_router(audit_router)
+
 
 @app.get("/api/health")
 def health() -> dict[str, object]:
@@ -46,7 +48,7 @@ def health() -> dict[str, object]:
         "status": "ok",
         "service": "datasense-local-api",
         "version": app.version,
-        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export"],
+        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export", "formula-audit", "formula-trace"],
         "max_upload_bytes": MAX_UPLOAD_BYTES,
     }
 
@@ -54,8 +56,10 @@ def health() -> dict[str, object]:
 @app.post("/api/workbooks/inspect")
 async def inspect_uploaded_workbook(file: UploadFile = File(...)) -> dict[str, object]:
     filename = file.filename or "upload"
-    content = await file.read(MAX_UPLOAD_BYTES + 1)
-    await file.close()
+    try:
+        content = await file.read(MAX_UPLOAD_BYTES + 1)
+    finally:
+        await file.close()
 
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(
@@ -81,8 +85,10 @@ async def export_edited_workbook(
 ) -> StreamingResponse:
     """Return a separate workbook copy with validated cell edits applied."""
     filename = file.filename or "workbook.xlsx"
-    content = await file.read(MAX_UPLOAD_BYTES + 1)
-    await file.close()
+    try:
+        content = await file.read(MAX_UPLOAD_BYTES + 1)
+    finally:
+        await file.close()
 
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(

@@ -47,7 +47,7 @@ function coerceValue(raw, current, format, date1904) {
   return raw;
 }
 
-export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], formulaCells = [], numberFormats = {}, date1904 = false }) {
+export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], formulaCells = [], numberFormats = {}, date1904 = false, rowNumbers = [], columnNumbers = [], navigationTarget = null, onNavigationComplete }) {
   const viewportRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [filters, setFilters] = useState({});
@@ -117,6 +117,29 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
       viewportRef.current?.querySelector('[data-cell-position="' + next.viewRow + "-" + next.column + '"]')?.focus();
     }));
   }
+
+  useEffect(() => {
+    if (!navigationTarget) return;
+    setFilters({});
+    setSort(null);
+    setEditing(null);
+  }, [navigationTarget?.token]);
+
+  useEffect(() => {
+    if (!navigationTarget || sort || Object.values(filters).some((value) => String(value || "").trim())) return;
+    const match = /^\$?([A-Za-z]{1,3})\$?([1-9][0-9]*)$/.exec(navigationTarget.cell || "");
+    if (!match) return;
+    let columnNumber;
+    try { columnNumber = XLSX.utils.decode_col(match[1].toUpperCase()) + 1; } catch { return; }
+    const sourceRowNumber = Number(match[2]);
+    const sourceRow = rowNumbers.indexOf(sourceRowNumber);
+    const column = columnNumbers.indexOf(columnNumber);
+    if (sourceRow < 0 || column < 0) return;
+    const viewRow = visibleRows.findIndex((entry) => entry.sourceIndex === sourceRow);
+    if (viewRow < 0) return;
+    focusCell(viewRow, column);
+    onNavigationComplete?.(navigationTarget.token);
+  }, [navigationTarget, filters, sort, visibleRows, rowNumbers, columnNumbers, onNavigationComplete]);
 
   function commitCell(viewRow, column, rawValue) {
     const entry = visibleRows[viewRow];
