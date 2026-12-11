@@ -24,7 +24,7 @@ MAX_ARCHIVE_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
 MAX_ARCHIVE_MEMBER_BYTES = 100 * 1024 * 1024
 MAX_COMPRESSION_RATIO = 200
 VOLATILE_FUNCTIONS = {"OFFSET", "INDIRECT", "TODAY", "NOW", "RAND", "RANDBETWEEN"}
-_CELL_RE = re.compile(r"^\$?([A-Za-z]{1,3})\$?([1-9][0-9]*)$")
+_CELL_RE = re.compile(r"^\$?([A-Za-z]{1,3})\$?(\d+)$")
 _CACHE: OrderedDict[str, "FormulaModel"] = OrderedDict()
 
 
@@ -522,7 +522,7 @@ def trace_cell(filename: str, content: bytes, sheet: str, cell: str, depth: int 
         col, row = column_index_from_string(match.group(1).upper()), int(match.group(2))
     except ValueError as exc:
         raise FormulaAuditError("Cell address is outside Excel's supported range.") from exc
-    if row > 1_048_576 or col > 16_384:
+    if not (1 <= row <= 1_048_576 and 1 <= col <= 16_384):
         raise FormulaAuditError("Cell address is outside Excel's supported range.")
     depth = max(1,min(int(depth),6))
     target = model.formulas.get((sheet,row,col))
