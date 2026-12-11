@@ -8,6 +8,7 @@ import {
   Filter, Layers3, LockKeyhole, Undo2, Redo2, Save,
 } from "lucide-react";
 import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
+import FormulaAuditPanel from "./components/FormulaAuditPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
 
 const SAMPLE_SHEETS = [
@@ -206,6 +207,8 @@ function App() {
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [history, setHistory] = useState({ past: [], future: [] });
+  const [pendingNavigation, setPendingNavigation] = useState(null);
+  const navigationSequence = useRef(0);
   const inputRef = useRef(null);
 
   const currentSheet = dataset?.sheets?.find((sheet) => sheet.name === activeSheet) || null;
@@ -273,7 +276,17 @@ function App() {
 
   const selectSheet = useCallback((name) => {
     if (!dataset?.sheets?.some((sheet) => sheet.name === name)) return;
+    setPendingNavigation(null);
     setActiveSheet(name);
+    setTab("grid");
+    setQuery("");
+  }, [dataset]);
+
+  const navigateToAuditCell = useCallback((sheet, cell) => {
+    if (!dataset?.sheets?.some((item) => item.name === sheet)) return;
+    navigationSequence.current += 1;
+    setPendingNavigation({ sheet, cell, token: navigationSequence.current });
+    setActiveSheet(sheet);
     setTab("grid");
     setQuery("");
   }, [dataset]);
@@ -416,6 +429,7 @@ function App() {
 
   const closeWorkbook = () => {
     setDataset(null);
+    setPendingNavigation(null);
     setHistory({ past: [], future: [] });
     setActiveSheet("");
     setQuery("");
@@ -631,7 +645,7 @@ function App() {
                     {tab === "grid" && (
                       <>
                         <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
-                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.lockedCells || currentSheet?.formulaCells || []} formulaCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false}/>
+                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.lockedCells || currentSheet?.formulaCells || []} formulaCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false} rowNumbers={currentSheet?.rowNumbers || []} columnNumbers={currentSheet?.columnNumbers || []} navigationTarget={pendingNavigation?.sheet === activeSheet ? pendingNavigation : null} onNavigationComplete={(token) => setPendingNavigation((current) => current?.token === token ? null : current)}/>
                         <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>{dataset.edits?.length ? "FORMULA RESULTS MAY BE STALE · RECALCULATE IN EXCEL" : "FORMULA CELLS LOCKED · CACHED RESULTS SHOWN"}</span></div>
                       </>
                     )}
@@ -657,6 +671,7 @@ function App() {
                       <div className="ds-diagnostics-view">
                         <div className="ds-field-intro"><div><span>WORKBOOK INTEGRITY</span><h2>Inspect the structure.</h2></div><p>The local engine scans workbook metadata and formula cells. It does not calculate formulas or alter the source file.</p></div>
                         <WorkbookAuditPanel file={dataset.sourceFile} sheets={dataset.sheets} activeSheet={activeSheet} onSelectSheet={selectSheet} formulaInventory={currentSheet?.formulaInventory || []} formulaCount={currentSheet?.formulaCount || 0} formulaInventoryComplete={currentSheet?.formulaInventoryComplete ?? true} cachedErrors={currentSheet?.cachedErrors || []} cachedErrorCount={currentSheet?.cachedErrorCount || 0}/>
+                        <FormulaAuditPanel file={dataset.sourceFile} onNavigate={navigateToAuditCell}/>
                       </div>
                     )}
                   </div>
