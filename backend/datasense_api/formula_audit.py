@@ -109,7 +109,7 @@ class FormulaModel:
             min_col, min_row, max_col, max_row = ref.bounds
             area = (max_col - min_col + 1) * (max_row - min_row + 1)
             sheet_formulas = self.by_sheet.get(ref.sheet or "", [])
-            if area <= len(sheet_formulas):
+            if area <= min(len(sheet_formulas), 2048):
                 for row in range(min_row, max_row + 1):
                     for col in range(min_col, max_col + 1):
                         item = self.formulas.get((ref.sheet, row, col))
@@ -193,12 +193,15 @@ def _parse_ref(value: str, current_sheet: str, sheets: set[str], names: set[str]
     if "#REF!" in upper:
         return Ref("ref_error", text=raw)
     if "[" in raw and "]" in raw:
-        return Ref("external" if raw.lstrip("'").startswith("[") or re.search(r"\[\d+\]", raw) else "structured", text=raw)
+        return Ref("external" if raw.lstrip("'").startswith("[") or re.search(r"\[\d+\]", raw) or "!" in raw else "structured", text=raw)
     sheet, address = _split_sheet(raw)
     if sheet and ":" in sheet:
         return Ref("unsupported", sheet=sheet, text=raw)
     if sheet and sheet not in sheets:
-        return Ref("ref_error", sheet=sheet, text=raw)
+        actual_sheet = next((name for name in sheets if name.casefold() == sheet.casefold()), None)
+        if actual_sheet is None:
+            return Ref("ref_error", sheet=sheet, text=raw)
+        sheet = actual_sheet
     target = sheet or current_sheet
     if re.fullmatch(r"\$?[A-Za-z]{1,3}\$?[1-9][0-9]*(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]*)?", address):
         try:
@@ -468,15 +471,17 @@ def audit(model: FormulaModel) -> dict[str, Any]:
 
     findings.sort(key=lambda item: ({"error":0,"warning":1,"info":2}[item["severity"]],item["code"],item["sheet"] or "",item["cell"] or ""))
     counts = defaultdict(int)
+    per_code = defaultdict(int)
     kept, dropped = [], defaultdict(int)
     for item in findings:
         counts[item["severity"]] += 1
         code = item["code"]
-        if sum(1 for existing in kept if existing["code"] == code) < MAX_FINDINGS_PER_CODE:
+        if per_code[code] < MAX_FINDINGS_PER_CODE:
             item["id"] = f"F{len(kept)+1:04d}"
             kept.append(item)
         else:
             dropped[code] += 1
+        per_code[code] += 1
     limitations = [
         "Structured table references, 3-D sheet ranges and dynamic-array spills are not traced.",
         "Only workbook-scoped names that resolve to plain cell ranges are traced.",
@@ -498,6 +503,12 @@ def audit(model: FormulaModel) -> dict[str, Any]:
 
 def audit_workbook(filename: str, content: bytes) -> dict[str, Any]:
     return audit(get_model(filename, content))
+
+
+def _json_safe(value: Any) -> Any:
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
 
 
 def trace_cell(filename: str, content: bytes, sheet: str, cell: str, depth: int = 2, limit: int = 200) -> dict[str, Any]:
@@ -539,7 +550,7 @@ def trace_cell(filename: str, content: bytes, sheet: str, cell: str, depth: int 
     return {
         "schema_version":SCHEMA_VERSION,"sheet":sheet,"cell":f"{get_column_letter(col)}{row}",
         "is_formula":target is not None,"formula":target.formula if target else None,
-        "cached_value":target.cached if target else model.constants.get((sheet,row,col)),
+        "cached_value":_json_safe(target.cached if target else model.constants.get((sheet,row,col))),
         "calculation_state":"cached" if target and target.has_cached else ("not_calculated" if target else "constant"),
         "precedents":precedents(target,1,{target.key}) if target else [],
         "dependents":[{"reference":f"{item.sheet}!{item.coord}","formula":item.formula} for item in dependents[:limit]],
