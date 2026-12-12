@@ -1,0 +1,27 @@
+.fdh-panel{display:grid;gap:12px;padding:17px 0;border-bottom:1px solid #d8e0dc;color:#344b54}
+.fdh-heading{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}
+.fdh-kicker{display:block;color:#668176;font:700 9px/1.4 var(--ds-mono);letter-spacing:.12em}
+.fdh-heading h3{margin:5px 0;color:#263943;font:600 19px/1.2 Georgia,serif}
+.fdh-heading p{max-width:720px;margin:0;color:#5a6c72;font-size:11px;line-height:1.6}
+.fdh-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #d5dfd9;border-radius:50%;color:#55766b}
+.fdh-status,.fdh-error,.fdh-verdict{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid #d8e0dc;border-radius:6px;background:#f5f8f6;color:#5d706b;font-size:10px;line-height:1.5}
+.fdh-error{border-color:#e2ccca;background:#fbf4f3;color:#825250}
+.fdh-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fdh-summary>div{display:grid;gap:5px;padding:10px 12px;border:1px solid #d8e0dc;border-radius:6px;background:#fff}
+.fdh-summary span{color:#6a7b78;font:700 8px var(--ds-mono);letter-spacing:.1em}
+.fdh-summary strong{color:#2b424b;font:600 20px Georgia,serif}
+.fdh-verdict.is-valid{border-color:#d4ded9;background:#edf3f0;color:#49645a}
+.fdh-verdict.has-errors{border-color:#e4d5c2;background:#faf6ef;color:#856d4d}
+.fdh-issues{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.fdh-issues li{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid #e3e8e5;border-radius:5px;background:#fff}
+.fdh-issues li>svg{flex:0 0 auto;margin-top:1px}
+.fdh-issue-error>svg{color:#9b5b58}.fdh-issue-warning>svg{color:#9b8151}
+.fdh-issues li span{display:grid;gap:3px}
+.fdh-issues strong{color:#43575c;font:700 9px var(--ds-mono);text-transform:uppercase}
+.fdh-issues small{color:#69787b;font-size:10px;line-height:1.5}
+.fdh-clean,.fdh-footnote{margin:0;color:#69787b;font-size:10px;line-height:1.55}
+.fdh-footnote{color:#8a8172}
+.fdh-spin{animation:fdh-spin .9s linear infinite}
+@keyframes fdh-spin{to{transform:rotate(360deg)}}
+@media(max-width:620px){.fdh-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.fdh-spin{animation:none}}

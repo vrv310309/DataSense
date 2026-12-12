@@ -304,6 +304,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .workbook-audit-disclaimer p{font:10px/1.5 var(--ds-sans);color:#65583f}
 .workbook-grid-shell{border-color:#c4cdc3;border-radius:0;background:#fffefa}
 .workbook-grid-toolbar{min-height:37px;background:#edf2eb;color:#385b60;font:750 8px var(--ds-mono)}
+.workbook-formula-bar{min-height:38px;background:#f7f9f5;color:#405f60;font:10px var(--ds-mono)}
+.workbook-name-box{border-color:#bfcac0;background:#fff;color:#8f654e}
+.workbook-formula-value{color:#234b55}
+.workbook-formula-state{color:#72857f}
 .workbook-grid-viewport{height:520px;background:#fffefa}
 .workbook-grid{font:12px var(--ds-sans);color:#203f48}
 .workbook-grid th,.workbook-grid td{height:40px;background:#fffefa;color:#263f48;border-color:#e1e5dd;font:12px var(--ds-sans)}

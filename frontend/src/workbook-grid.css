@@ -3,6 +3,11 @@
 .workbook-grid-toolbar>span{display:inline-flex;align-items:center;gap:6px}
 .workbook-grid-toolbar svg{color:#a18855}
 .workbook-grid-toolbar .workbook-grid-count{margin-left:auto;color:#536973}
+.workbook-formula-bar{min-height:34px;display:flex;align-items:center;gap:9px;padding:0 12px;border-bottom:1px solid rgba(43,83,100,.12);background:#f7f4ec;color:#4e626a;font:10px var(--mono);overflow:hidden}
+.workbook-name-box{min-width:52px;padding:5px 7px;border:1px solid rgba(43,83,100,.18);border-radius:3px;background:#fffdf8;color:#8a7042;text-align:center;font-size:9px;font-weight:700}
+.workbook-formula-divider{width:1px;height:17px;background:rgba(43,83,100,.16);flex:0 0 auto}
+.workbook-formula-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#294b57}
+.workbook-formula-state{margin-left:auto;flex:0 0 auto;color:#8a8c82;font-size:8px;letter-spacing:.05em}
 .workbook-grid-viewport{height:480px;overflow:auto;position:relative;overscroll-behavior:contain;outline:none}
 .workbook-grid{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;color:#354a54;font:10px var(--mono)}
 .workbook-grid th,.workbook-grid td{width:180px;max-width:180px;height:38px;padding:0 10px;border-right:1px solid rgba(43,83,100,.07);border-bottom:1px solid rgba(43,83,100,.075);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f8f5ee}
@@ -27,4 +32,4 @@
 .grid-empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#899096;font:10px var(--mono)}
 .workbook-grid-footer{min-height:30px;display:flex;align-items:center;gap:15px;padding:0 12px;border-top:1px solid rgba(43,83,100,.11);background:#efebdf;color:#8b8b80;font:7px var(--mono);letter-spacing:.08em;flex-wrap:wrap}
 .workbook-grid-footer span:last-child{margin-left:auto}
-@media(max-width:700px){.workbook-grid-toolbar{gap:8px;padding:8px;align-items:flex-start;flex-direction:column}.workbook-grid-toolbar .workbook-grid-count{margin-left:0}.workbook-grid-viewport{height:400px}.workbook-grid-footer{padding:8px;align-items:flex-start;flex-direction:column;gap:5px}.workbook-grid-footer span:last-child{margin-left:0}}
+@media(max-width:700px){.workbook-grid-toolbar{gap:8px;padding:8px;align-items:flex-start;flex-direction:column}.workbook-grid-toolbar .workbook-grid-count{margin-left:0}.workbook-formula-bar{padding:0 8px}.workbook-formula-state{display:none}.workbook-grid-viewport{height:400px}.workbook-grid-footer{padding:8px;align-items:flex-start;flex-direction:column;gap:5px}.workbook-grid-footer span:last-child{margin-left:0}}

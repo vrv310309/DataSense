@@ -47,7 +47,7 @@ function coerceValue(raw, current, format, date1904) {
   return raw;
 }
 
-export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], formulaCells = [], numberFormats = {}, date1904 = false, rowNumbers = [], columnNumbers = [], navigationTarget = null, onNavigationComplete }) {
+export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], formulaCells = [], formulaInventory = [], numberFormats = {}, date1904 = false, rowNumbers = [], columnNumbers = [], navigationTarget = null, onNavigationComplete }) {
   const viewportRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [filters, setFilters] = useState({});
@@ -56,6 +56,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
   const [editing, setEditing] = useState(null);
   const locked = useMemo(() => new Set(lockedCells), [lockedCells]);
   const formulas = useMemo(() => new Set(formulaCells), [formulaCells]);
+  const formulaByCell = useMemo(() => new Map(formulaInventory.map((item) => [item.cell, item])), [formulaInventory]);
 
   useEffect(() => {
     if (viewportRef.current) viewportRef.current.scrollTop = 0;
@@ -96,6 +97,14 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
   const windowRows = visibleRows.slice(start, end);
   const topSpace = start * ROW_HEIGHT;
   const bottomSpace = Math.max(0, (visibleRows.length - end) * ROW_HEIGHT);
+  const selectedEntry = visibleRows[selected.viewRow];
+  const selectedColumn = columns[selected.column];
+  const selectedSourceRow = selectedEntry ? rowNumbers[selectedEntry.sourceIndex] : null;
+  const selectedSourceColumn = selectedColumn ? columnNumbers[selected.column] : null;
+  const selectedCell = selectedSourceRow && selectedSourceColumn
+    ? XLSX.utils.encode_cell({ r: selectedSourceRow - 1, c: selectedSourceColumn - 1 })
+    : null;
+  const selectedFormula = selectedCell ? formulaByCell.get(selectedCell) : null;
 
   function focusCell(viewRow, column) {
     const next = {
@@ -210,6 +219,14 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
         <span><Clipboard size={13}/> COPY SELECTED CELL / PASTE TABULAR RANGES</span>
         <span><Pencil size={13}/> DOUBLE-CLICK OR PRESS ENTER TO EDIT</span>
         <span className="workbook-grid-count">{visibleRows.length.toLocaleString("en-IN")} ROWS</span>
+      </div>
+      <div className="workbook-formula-bar" aria-live="polite">
+        <span className="workbook-name-box">{selectedCell || "—"}</span>
+        <span className="workbook-formula-divider" aria-hidden="true"/>
+        <span className="workbook-formula-value" title={selectedFormula?.formula || undefined}>
+          {selectedFormula?.formula || (selectedEntry && selectedColumn ? formatCell(selectedEntry.row[selectedColumn], selectedEntry.sourceIndex, selected.column, numberFormats) : "Select a cell")}
+        </span>
+        {selectedFormula && <span className="workbook-formula-state">FORMULA / SAVED RESULT: {selectedFormula.hasCachedValue ? formatCell(selectedFormula.cachedValue, selectedEntry.sourceIndex, selected.column, numberFormats) : "NOT CALCULATED"}</span>}
       </div>
       <div
         className="workbook-grid-viewport"

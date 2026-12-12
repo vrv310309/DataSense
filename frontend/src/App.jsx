@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
 import FormulaAuditPanel from "./components/FormulaAuditPanel.jsx";
+import FinanceDataHealthPanel from "./components/FinanceDataHealthPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
 
 const SAMPLE_SHEETS = [
@@ -72,8 +73,10 @@ function uniqueHeaders(headerRow, columnCount) {
   });
 }
 
+const MAX_BROWSER_MB = Number(import.meta.env.VITE_DATASENSE_MAX_UPLOAD_MB || 30);
+
 async function parseWorkbook(file) {
-  if (file.size > 30 * 1024 * 1024) throw new Error("This preview currently supports files up to 30 MiB. Larger-workbook streaming is planned next.");
+  if (file.size > MAX_BROWSER_MB * 1024 * 1024) throw new Error("This preview supports files up to " + MAX_BROWSER_MB + " MiB. Set VITE_DATASENSE_MAX_UPLOAD_MB to raise it (large workbooks need a lot of browser memory).");
   const extension = file.name.split(".").pop()?.toLowerCase();
   if (extension === "csv") {
     const rows = await new Promise((resolve, reject) => Papa.parse(file, {
@@ -452,11 +455,16 @@ function App() {
         event.preventDefault();
         redo();
       }
+      if (!isEditingText && event.key === "/" && dataset) {
+        event.preventDefault();
+        setPage("workbooks");
+        requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus());
+      }
       if (event.key === "Escape") setSidebarOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo]);
+  }, [undo, redo, dataset]);
 
   const navButton = (id, icon, label, disabled = false) => (
     <button
@@ -528,7 +536,7 @@ function App() {
           </div>
           <div className="ds-topbar-actions">
             <div className="ds-local-pill"><ShieldCheck size={14}/><span>LOCAL MODE</span></div>
-            <button className="ds-icon-button" title="Search workbook (Ctrl+O imports a file)" onClick={() => { setPage("workbooks"); requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus()); }} disabled={!dataset}><Search size={17}/></button>
+            <button className="ds-icon-button" title="Focus workbook search (/)" onClick={() => { setPage("workbooks"); requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus()); }} disabled={!dataset}><Search size={17}/></button>
             {uploadControl()}
           </div>
         </header>
@@ -645,7 +653,7 @@ function App() {
                     {tab === "grid" && (
                       <>
                         <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
-                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.lockedCells || currentSheet?.formulaCells || []} formulaCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false} rowNumbers={currentSheet?.rowNumbers || []} columnNumbers={currentSheet?.columnNumbers || []} navigationTarget={pendingNavigation?.sheet === activeSheet ? pendingNavigation : null} onNavigationComplete={(token) => setPendingNavigation((current) => current?.token === token ? null : current)}/>
+                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.lockedCells || currentSheet?.formulaCells || []} formulaCells={currentSheet?.formulaCells || []} formulaInventory={currentSheet?.formulaInventory || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false} rowNumbers={currentSheet?.rowNumbers || []} columnNumbers={currentSheet?.columnNumbers || []} navigationTarget={pendingNavigation?.sheet === activeSheet ? pendingNavigation : null} onNavigationComplete={(token) => setPendingNavigation((current) => current?.token === token ? null : current)}/>
                         <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>{dataset.edits?.length ? "FORMULA RESULTS MAY BE STALE · RECALCULATE IN EXCEL" : "FORMULA CELLS LOCKED · CACHED RESULTS SHOWN"}</span></div>
                       </>
                     )}
@@ -660,7 +668,7 @@ function App() {
                               const values = rows.map((row) => row[column]).filter((value) => value !== null && value !== undefined && value !== "");
                               const numbers = values.filter((value) => typeof value === "number" && Number.isFinite(value));
                               const type = numbers.length === values.length ? "Numeric" : values.some((value) => typeof value === "string" && !Number.isNaN(Date.parse(value))) ? "Date / text" : "Category / text";
-                              return <tr key={column}><td><strong>{column}</strong></td><td><span className="ds-type-chip">{type}</span></td><td>{fmt(values.length)}</td><td>{fmt(new Set(values.map(String)).size)}</td><td>{numbers.length ? fmt(Math.min(...numbers)) : "—"}</td><td>{numbers.length ? fmt(Math.max(...numbers)) : "—"}</td></tr>;
+                              return <tr key={column}><td><strong>{column}</strong></td><td><span className="ds-type-chip">{type}</span></td><td>{fmt(values.length)}</td><td>{fmt(new Set(values.map(String)).size)}</td><td>{numbers.length ? fmt(numbers.reduce((a, b) => (b < a ? b : a))) : "—"}</td><td>{numbers.length ? fmt(numbers.reduce((a, b) => (b > a ? b : a))) : "—"}</td></tr>;
                             })}</tbody>
                           </table></div>
                         ) : <p className="ds-no-fields">No tabular fields were detected in this worksheet.</p>}
@@ -670,6 +678,7 @@ function App() {
                     {tab === "diagnostics" && (
                       <div className="ds-diagnostics-view">
                         <div className="ds-field-intro"><div><span>WORKBOOK INTEGRITY</span><h2>Inspect the structure.</h2></div><p>The local engine scans workbook metadata and formula cells. It does not calculate formulas or alter the source file.</p></div>
+                        <FinanceDataHealthPanel rows={rows} columns={columns} date1904={currentSheet?.date1904 || false}/>
                         <WorkbookAuditPanel file={dataset.sourceFile} sheets={dataset.sheets} activeSheet={activeSheet} onSelectSheet={selectSheet} formulaInventory={currentSheet?.formulaInventory || []} formulaCount={currentSheet?.formulaCount || 0} formulaInventoryComplete={currentSheet?.formulaInventoryComplete ?? true} cachedErrors={currentSheet?.cachedErrors || []} cachedErrorCount={currentSheet?.cachedErrorCount || 0}/>
                         <FormulaAuditPanel file={dataset.sourceFile} onNavigate={navigateToAuditCell}/>
                       </div>
