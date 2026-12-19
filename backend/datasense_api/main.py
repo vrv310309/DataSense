@@ -15,6 +15,7 @@ from .workbooks import WorkbookInspectionError, inspect_workbook
 from .workbook_edits import WorkbookEditError, apply_workbook_edits
 from .main_limits import MAX_UPLOAD_BYTES
 from .audit_routes import router as audit_router
+from .finance_routes import router as finance_router
 
 logger = logging.getLogger("datasense.api")
 
@@ -40,6 +41,18 @@ app.add_middleware(
 )
 
 app.include_router(audit_router)
+app.include_router(finance_router)
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    """Give users a useful response when they open the API port directly."""
+    return {
+        "service": "DataSense Local API",
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/api/docs",
+    }
 
 
 @app.get("/api/health")
@@ -48,7 +61,7 @@ def health() -> dict[str, object]:
         "status": "ok",
         "service": "datasense-local-api",
         "version": app.version,
-        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export", "formula-audit", "formula-trace"],
+        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export", "formula-audit", "formula-trace", "finance-data-validation", "point-in-time-market-data"],
         "max_upload_bytes": MAX_UPLOAD_BYTES,
     }
 
