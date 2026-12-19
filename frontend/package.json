@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "api": "cd .. && python -m uvicorn backend.datasense_api.main:app --host 127.0.0.1 --port 8765 --reload"
+    "api": "cd .. && python3 -m uvicorn backend.datasense_api.main:app --host 127.0.0.1 --port 8765 --reload"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
