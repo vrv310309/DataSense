@@ -5,10 +5,12 @@ on:
     branches:
       - feature/formula-audit-integration
       - ui/spreadsheet-workbench
+      - ui/lovable-observatory-portfolio
   pull_request:
     branches:
       - feature/formula-audit-integration
       - feature/workbook-workbench-foundation
+      - ui/spreadsheet-workbench
       - main
 
 jobs:
