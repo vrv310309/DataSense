@@ -225,6 +225,10 @@ function App() {
     const numeric = columns.filter((column) => rows.some((row) => typeof row[column] === "number" && Number.isFinite(row[column]))).length;
     return { missing, duplicates, numeric, completeness: Math.round((1 - missing / total) * 100) };
   }, [rows, columns]);
+  const workbookSignal = dataset
+    ? metrics.completeness >= 98 && metrics.duplicates === 0 ? "CLEAN SIGNAL" : metrics.completeness >= 90 ? "REVIEW SIGNAL" : "NOISY INPUT"
+    : "READY TO ANALYSE";
+  const formulaTotal = useMemo(() => dataset?.sheets?.reduce((sum, sheet) => sum + (sheet.formulaCount || 0), 0) || 0, [dataset]);
 
   const openSample = useCallback(() => {
     const sheets = SAMPLE_SHEETS.map((sheet) => {
@@ -577,6 +581,24 @@ function App() {
                 </div>
               </div>
 
+              <div className="ds-signal-console">
+                <div className="ds-signal-copy">
+                  <div className="ds-card-topline"><span>02 / DECISION SIGNAL</span><span className="ds-signal-live"><i/> LIVE PREVIEW</span></div>
+                  <h2>Turn spreadsheet noise<br/><em>into a point of view.</em></h2>
+                  <p>DataSense keeps the familiar grid, then adds the checks, context and traceability you need before a number reaches a model, memo or investment committee.</p>
+                  <div className="ds-signal-pills"><span><ShieldCheck size={13}/> LOCAL BY DEFAULT</span><span><Activity size={13}/> FORMULA AWARE</span><span><LockKeyhole size={13}/> SOURCE PRESERVED</span></div>
+                </div>
+                <div className="ds-signal-orbit" aria-hidden="true">
+                  <div className="ds-orbit orbit-one"><span/></div>
+                  <div className="ds-orbit orbit-two"><span/></div>
+                  <div className="ds-orbit orbit-three"><span/></div>
+                  <div className="ds-orbit-core"><strong>DS</strong><small>ANALYST<br/>MODE</small></div>
+                  <span className="ds-signal-coordinate coordinate-one">01 / TRACE</span>
+                  <span className="ds-signal-coordinate coordinate-two">02 / CHECK</span>
+                  <span className="ds-signal-coordinate coordinate-three">03 / DECIDE</span>
+                </div>
+              </div>
+
               <div className="ds-section-heading"><div><span>THE WORKSPACE</span><h2>Built around the work.</h2></div><span>CORE TOOLS / IN DEVELOPMENT</span></div>
               <div className="ds-tools-grid">
                 <article className="ds-tool-card ready"><div className="ds-tool-icon"><Table2 size={18}/></div><div className="ds-tool-state">AVAILABLE</div><h3>Workbook intelligence</h3><p>Inspect sheets, review structure, filter data and work directly in a virtualized grid.</p><span>OPEN WORKBOOKS <ArrowUpRight size={13}/></span></article>
@@ -619,6 +641,13 @@ function App() {
                   <div className="ds-workbook-status">
                     <div><span className="ds-status-dot"/><strong>OPEN IN LOCAL SESSION</strong><span>{dataset.edits?.length || 0} pending cell edits · original file remains unchanged.</span></div>
                     <span>{activeSheet.toUpperCase()}</span>
+                  </div>
+
+                  <div className="ds-signal-rail" aria-label="Workbook signal summary">
+                    <div><span className="ds-rail-label">MODEL STATE</span><strong className={workbookSignal.toLowerCase().replaceAll(" ", "-")}>{workbookSignal}</strong></div>
+                    <div><span className="ds-rail-label">WORKSHEETS</span><strong>{dataset.sheets.length}</strong></div>
+                    <div><span className="ds-rail-label">FORMULAS FOUND</span><strong>{fmt(formulaTotal)}</strong></div>
+                    <div className="ds-rail-pulse"><span className="ds-rail-label">LOCAL ENGINE</span><span className="ds-pulse-bars"><i/><i/><i/><i/></span><small>READY</small></div>
                   </div>
 
                   <div className="ds-sheet-tabs" role="tablist" aria-label="Workbook worksheets">
