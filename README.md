@@ -13,6 +13,7 @@ DataSense combines a React + Vite workbench with a Python + FastAPI local servic
 - Run deterministic finance-data checks, including date/price structure and point-in-time data validation.
 - Review and edit supported cells in a session; formula and protected cells are locked.
 - Export supported Excel-family workbooks as a separate edited copy.
+- Use the official SheetJS 0.20.3 distribution for browser-side Excel parsing; the old npm-registry release is outdated and has known advisories.
 - Keep the API bound to loopback (127.0.0.1) for local use.
 
 ### Streamlit analytics application
