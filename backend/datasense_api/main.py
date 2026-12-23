@@ -15,6 +15,7 @@ from .workbooks import WorkbookInspectionError, inspect_workbook
 from .workbook_edits import WorkbookEditError, apply_workbook_edits
 from .main_limits import MAX_UPLOAD_BYTES
 from .audit_routes import router as audit_router
+from .finance_routes import router as finance_router
 
 logger = logging.getLogger("datasense.api")
 
@@ -40,6 +41,18 @@ app.add_middleware(
 )
 
 app.include_router(audit_router)
+app.include_router(finance_router)
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    """Give users a useful response when they open the API port directly."""
+    return {
+        "service": "DataSense Local API",
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/api/docs",
+    }
 
 
 @app.get("/api/health")
@@ -48,18 +61,20 @@ def health() -> dict[str, object]:
         "status": "ok",
         "service": "datasense-local-api",
         "version": app.version,
-        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export", "formula-audit", "formula-trace"],
+        "capabilities": ["csv-inspection", "excel-sheet-inventory", "formula-inventory", "formula-safe-cell-edits", "xlsx-family-export", "formula-audit", "formula-trace", "finance-data-validation"],
         "max_upload_bytes": MAX_UPLOAD_BYTES,
     }
 
 
 @app.post("/api/workbooks/inspect")
-async def inspect_uploaded_workbook(file: UploadFile = File(...)) -> dict[str, object]:
+def inspect_uploaded_workbook(file: UploadFile = File(...)) -> dict[str, object]:
+    # Plain def: FastAPI runs this in a threadpool, so synchronous workbook
+    # parsing cannot stall the event loop (including /api/health).
     filename = file.filename or "upload"
     try:
-        content = await file.read(MAX_UPLOAD_BYTES + 1)
+        content = file.file.read(MAX_UPLOAD_BYTES + 1)
     finally:
-        await file.close()
+        file.file.close()
 
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(
@@ -79,16 +94,19 @@ async def inspect_uploaded_workbook(file: UploadFile = File(...)) -> dict[str, o
         ) from exc
 
 @app.post("/api/workbooks/export")
-async def export_edited_workbook(
+def export_edited_workbook(
     file: UploadFile = File(...),
     changes: str = Form("[]"),
 ) -> StreamingResponse:
-    """Return a separate workbook copy with validated cell edits applied."""
+    """Return a separate workbook copy with validated cell edits applied.
+
+    Plain def for the same threadpool reason as the inspect route.
+    """
     filename = file.filename or "workbook.xlsx"
     try:
-        content = await file.read(MAX_UPLOAD_BYTES + 1)
+        content = file.file.read(MAX_UPLOAD_BYTES + 1)
     finally:
-        await file.close()
+        file.file.close()
 
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(

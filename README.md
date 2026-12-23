@@ -1,173 +1,121 @@
 # DataSense
 
-**A local-first analytics workspace for preparing, investigating and explaining CSV and Excel data.**
+**A local-first financial workbook workspace for inspecting, validating and safely editing CSV and Excel data.**
 
-DataSense is a Python + Streamlit application designed to make exploratory analysis more productive. It combines data profiling, guided cleaning, feature engineering, anomaly screening, charting, local AI assistance and portable reports.
+DataSense combines a React + Vite workbench with a Python + FastAPI local service. A separate Streamlit analytics application remains available for exploratory data analysis. The project is under active development; limitations below are intentional boundaries, not promises of full Excel compatibility.
 
-## What it can do
+## Current capabilities
 
-### Understand
-- Upload CSV, XLSX and XLS files.
-- Profile row/column counts, data types, non-null values, missingness and unique values.
-- Review descriptive statistics and automatic dataset findings.
-- Identify the strongest pairwise numeric correlations.
+### React financial workbench
+- Import CSV and Excel-family files in the browser, including multi-sheet workbooks.
+- Inspect workbook structure and formula inventory through the local API.
+- Review formula findings and trace supported formula precedents/dependents.
+- Run deterministic finance-data checks, including date/price structure validation.
+- Review and edit supported cells in a session; formula and protected cells are locked.
+- Export supported Excel-family workbooks as a separate edited copy.
+- Use the official SheetJS 0.20.3 distribution for browser-side Excel parsing; the old npm-registry release is outdated and has known advisories.
+- Keep the API bound to loopback (127.0.0.1) for local use.
 
-### Prepare
-- Preview cleaning operations before applying them to a working copy.
-- Fill numeric missing values with median or mean.
-- Fill all missing cells with a chosen value, or drop rows with missing values.
-- Remove exact duplicate rows and completely empty columns.
-- Reset the working copy to the original upload.
-- Engineer numeric features using add, subtract, multiply, divide, percent change and log1p operations.
-- Export cleaned data without modifying the uploaded source.
+### Streamlit analytics application
+- Profile tabular data, missingness, types, descriptive statistics and correlations.
+- Preview common cleaning operations and apply them to a working copy.
+- Explore distributions, categories, time trends and potential anomalies.
+- Export cleaned data and analysis reports.
+- Optionally connect to a local Ollama service for natural-language analysis.
 
-### Investigate and explore
-- Screen numeric fields for potential anomalies using IQR or z-scores.
-- Explore histograms, box plots, category rankings, scatter plots, time trends and correlation heatmaps.
-- Filter rows using text matching or numeric thresholds.
-- Export filtered records to CSV.
+## Important limitations
+- DataSense does not calculate Excel formulas. Cached formula results can become stale after edits; recalculate the exported workbook in Excel or another compatible spreadsheet application.
+- Formula parsing and dependency tracing do not cover every Excel feature (for example, all structured-reference, dynamic-array and 3-D-reference behavior).
+- Finance checks are deterministic review signals, not investment, accounting or audit certification.
+- The React workbench's browser preview and backend inspection/export endpoints have different file-format and size limits. Check the relevant error message for the active limit.
+- The Streamlit application and React workbench are separate interfaces; not every Streamlit feature is available in the React workbench.
+- The local Ollama integration is optional and is not required to use the deterministic workbook tools.
 
-### Ask your data (optional local AI)
-- Connect to a local Ollama service at localhost:11434.
-- Discover installed models and ask questions in natural language.
-- The connector accepts localhost endpoints only; it does not call a hosted AI provider.
-- A question sends column metadata, numeric summary statistics and up to eight sample rows to the local Ollama process. Review the data before using this feature, especially on shared computers.
+## Requirements
+- Python 3.10 or newer
+- Node.js 20 or newer and npm
+- Linux, macOS or Windows
 
-### Export and document
-- Export a Markdown analysis report.
-- Export a multi-sheet Excel workbook containing data, column profile, statistics, correlations, anomaly screening and notes.
-- Export the current cleaned working dataset as CSV.
-- Keep analysis notes during the active Streamlit session.
+## Run the React workbench on Linux
 
-## New web experience (in development)
+From the repository root:
 
-A separate React + Vite frontend is being developed alongside the stable Streamlit application. It introduces the new DataSense visual direction and a browser-local CSV/Excel upload preview. It is currently a frontend prototype: the full analysis, cleaning, charting and local Ollama workflows are not connected to this web interface yet.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
 
-Run it on Linux:
+In Terminal 1, start the local API:
 
-    cd frontend
-    npm install
-    npm run dev
+```bash
+cd frontend
+npm ci
+npm run api
+```
 
-Open http://localhost:5173. The original Streamlit application remains available from the repository root:
+In Terminal 2, start the frontend:
 
-    streamlit run app.py
+```bash
+cd frontend
+npm run dev
+```
 
-The web frontend reads CSV, XLSX and XLS files in the browser. Excel preview currently uses the first worksheet. The existing Python analytics engine remains the source of truth for the next integration stage.
+Open http://localhost:5173. Keep both terminals running while using the workbench. The API health endpoint is http://127.0.0.1:8765/api/health and local API documentation is http://127.0.0.1:8765/api/docs.
 
-## Run locally
+To build the production frontend:
 
-Python 3.10 or newer is recommended.
+```bash
+cd frontend
+npm ci
+npm run build
+```
 
-    git clone https://github.com/vrv310309/DataSense.git
-    cd DataSense
-    python -m venv .venv
+## Run the Streamlit analytics application
 
-    # Windows PowerShell
-    .venv\Scripts\Activate.ps1
+From the repository root, with the Python virtual environment activated:
 
-    # Linux / macOS
-    source .venv/bin/activate
+```bash
+streamlit run app.py
+```
 
-    pip install -r requirements.txt
-    streamlit run app.py
+Open the local URL printed by Streamlit (usually http://localhost:8501).
 
-Open the local URL printed by Streamlit (usually localhost:8501).
+## Run tests
 
-Use **Load sample dataset** in the sidebar to try the bundled sales.csv.
+From the repository root, with the Python virtual environment activated:
 
-## Enable the local AI analyst
+```bash
+python -m pytest -q
+python -m compileall -q backend datasense
+```
 
-1. Install Ollama from ollama.com.
-2. Start the Ollama service.
-3. Download a model, for example:
+For the frontend production build:
 
-    ollama pull qwen2.5:3b
+```bash
+cd frontend
+npm ci
+npm run build
+```
 
-4. Open the **AI analyst** tab and select **Check local models**.
-5. Choose the model and ask a question.
+## Repository layout
 
-The AI feature is optional. All other profiling, cleaning, statistical analysis, charting and report generation work without Ollama. DataSense deliberately restricts the AI endpoint to localhost. When you ask a question, a small sample of the dataset is included in the request to your local Ollama process.
+```text
+DataSense/
+├── app.py                       # Streamlit application
+├── datasense/                   # Existing analytics engine
+├── backend/datasense_api/       # Local FastAPI workbook and finance services
+├── frontend/                    # React + Vite workbench
+├── tests/                       # Python regression tests
+├── requirements.txt
+└── README.md
+```
 
-## Tests
+## Privacy and local processing
 
-Run the engine tests with:
+The React development server and API are configured to bind to loopback by default. Uploaded workbook data is processed by the local browser and/or local API according to the selected workflow; the API does not need a hosted AI service. The optional Ollama workflow sends selected dataset context to the Ollama process configured on the same machine. Do not expose the local API or development server to an untrusted network.
 
-    pytest -q
+## Contributing
 
-The analytics engine is separated from Streamlit UI code so core dataframe operations can be tested independently. A reproducible performance baseline is available:
-
-    python benchmarks/profile_engine.py --rows 500000
-
-Use the timings on your target hardware to decide whether a Polars/Rust-backed path is justified; do not compare results across different machines as if they were controlled benchmarks.
-
-## Project structure
-
-    DataSense/
-    ├── app.py
-    ├── datasense/
-    │   ├── __init__.py
-    │   ├── engine.py
-    │   └── ollama.py
-    ├── tests/
-    │   └── test_engine.py
-    ├── requirements.txt
-    ├── README.md
-    └── sales.csv
-
-## Technology decisions
-
-- **Python, pandas and NumPy:** suitable for the current dataframe workloads and ecosystem.
-- **Streamlit:** fast iteration for an interactive analytics MVP.
-- **Plotly:** interactive charts.
-- **Ollama:** optional local language-model inference.
-- **Pytest:** regression tests for pure analytics functions.
-
-### Why Rust is not in the hot path yet
-
-Rust is not being added as a branding exercise. Current work is dominated by dataframe operations already implemented efficiently in pandas/NumPy, and there is not yet benchmark evidence that a custom Rust extension would materially improve the user experience. The code is now modular, so a Rust/PyO3 or Polars-backed component can be introduced behind a stable Python interface if profiling identifies a genuinely expensive operation. A benchmark must demonstrate a meaningful win before adding the extra build and deployment burden.
-
-## Privacy and data handling
-
-Uploaded data is processed by the Streamlit server hosting this app. The application does not intentionally write uploaded files into the repository or transmit data to a cloud AI provider. If the app is hosted remotely, the hosting environment's access, logging, retention and security policies apply. The optional AI feature sends a limited sample and metadata to the local Ollama process on the same computer. Do not upload confidential data to a deployment unless you have reviewed its hosting and access policies.
-
-## Current limitations
-
-- Data cleaning and feature engineering are session-based; there is no persistent project database yet.
-- The AI analyst depends on the user's local Ollama installation and model.
-- AI responses can be wrong; validate important conclusions against the displayed statistics and source data.
-- Anomaly flags are screening indicators, not proof of erroneous records.
-- Time trend charts currently aggregate observations by day.
-- Very large datasets may require sampling, query pushdown or a columnar execution engine.
-
-## Roadmap
-
-- PDF reports with publication-quality chart layouts.
-- Saved projects, reusable cleaning recipes and analysis history.
-- Guided data type conversion, date parsing and configurable missingness policies.
-- Forecasting, segmentation, statistical tests and richer anomaly diagnostics.
-- Optional Polars/Rust acceleration after benchmark-driven profiling.
-- Deployment hardening, authentication and multi-user workspaces.
-
-## License
-
-See the repository license file if present.
-
-
-## Workbook workbench foundation
-
-The React frontend now has a local FastAPI service for read-only workbook diagnostics. It inventories every worksheet in XLSX/XLSM/XLTX/XLTM files, identifies hidden sheets and named ranges, counts formula cells and returns a bounded sample of formula coordinates. CSV structure can also be inspected. No workbook rows are returned by this diagnostics endpoint and uploaded source files are not saved by the endpoint.
-
-Create and activate the Python environment at the repository root, then install the requirements. In one terminal:
-
-    cd frontend
-    npm run api
-
-In another terminal:
-
-    cd frontend
-    npm run dev
-
-The API listens on 127.0.0.1:8765 and Vite proxies local /api requests to it. The inspection endpoint has a default 30 MiB upload limit, configurable through DATASENSE_MAX_UPLOAD_BYTES. It is read-only: formulas are inventoried, not calculated. Legacy .xls files must be saved as .xlsx for backend inspection; browser preview compatibility is separate.
-
-See WORKBOOK_WORKBENCH_ARCHITECTURE.md for the agreed product architecture, safety boundaries and implementation sequence.
+Bug reports should include the operating system, Python and Node versions, the exact command, the complete error output and (where possible) a small synthetic workbook that reproduces the issue. Never attach confidential financial workbooks or personal data to a public issue.

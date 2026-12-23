@@ -9,7 +9,9 @@ import {
 } from "lucide-react";
 import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
 import FormulaAuditPanel from "./components/FormulaAuditPanel.jsx";
+import FinanceDataHealthPanel from "./components/FinanceDataHealthPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
+import ObservatoryBackdrop from "./components/ObservatoryBackdrop.jsx";
 
 const SAMPLE_SHEETS = [
   {
@@ -62,26 +64,52 @@ const fmt = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2
 const bytes = (size) => size < 1024 * 1024 ? (size / 1024).toFixed(0) + " KB" : (size / 1024 / 1024).toFixed(2) + " MB";
 
 function uniqueHeaders(headerRow, columnCount) {
-  const counts = new Map();
+  const used = new Set();
   return Array.from({ length: columnCount }, (_, index) => {
     const raw = headerRow[index];
-    const base = raw == null || String(raw).trim() === "" ? "Column " + (index + 1) : String(raw);
-    const count = counts.get(base) || 0;
-    counts.set(base, count + 1);
-    return count ? base + "_" + count : base;
+    let base = raw == null || String(raw).trim() === "" ? "Column " + (index + 1) : String(raw);
+    // "__proto__" as an object key would vanish into the prototype instead
+    // of holding the column's values, so rename it visibly.
+    if (base === "__proto__") base = "__proto__ (renamed)";
+    let name = base;
+    let suffix = 1;
+    while (used.has(name)) {
+      name = base + "_" + suffix;
+      suffix += 1;
+    }
+    used.add(name);
+    return name;
   });
 }
 
+// Neutralise spreadsheet formula injection in exported CSV: a text cell
+// starting with =, +, - or @ (optionally after tab/CR/space) would be
+// executed as a formula when the file is opened in a spreadsheet app.
+function escapeCsvCell(value) {
+  return typeof value === "string" && /^[\t\r ]*[=+\-@]/.test(value) ? "'" + value : value;
+}
+
+const MAX_BROWSER_MB = Number(import.meta.env.VITE_DATASENSE_MAX_UPLOAD_MB || 30);
+
 async function parseWorkbook(file) {
-  if (file.size > 30 * 1024 * 1024) throw new Error("This preview currently supports files up to 30 MiB. Larger-workbook streaming is planned next.");
+  if (file.size > MAX_BROWSER_MB * 1024 * 1024) throw new Error("This preview supports files up to " + MAX_BROWSER_MB + " MiB. Set VITE_DATASENSE_MAX_UPLOAD_MB to raise it (large workbooks need a lot of browser memory).");
   const extension = file.name.split(".").pop()?.toLowerCase();
   if (extension === "csv") {
-    const rows = await new Promise((resolve, reject) => Papa.parse(file, {
-      header: true, dynamicTyping: true, skipEmptyLines: true,
+    // Parse as a matrix (not header:true) so duplicate/"__proto__" headers
+    // survive via uniqueHeaders and a header-only file keeps its columns.
+    const matrix = await new Promise((resolve, reject) => Papa.parse(file, {
+      header: false, dynamicTyping: true, skipEmptyLines: true,
       complete: (result) => result.errors.length ? reject(new Error(result.errors[0].message)) : resolve(result.data),
       error: reject,
     }));
-    const columns = Object.keys(rows[0] || {});
+    const headerRow = matrix[0] || [];
+    const columnCount = matrix.reduce((max, values) => Math.max(max, values.length), headerRow.length);
+    const columns = uniqueHeaders(headerRow, columnCount);
+    const rows = matrix.slice(1).map((values) => {
+      const row = {};
+      columns.forEach((column, index) => { row[column] = values[index] ?? null; });
+      return row;
+    });
     return [{
       name: "Data", rows, columns, format: "csv",
       rowNumbers: rows.map((_, index) => index + 2),
@@ -200,6 +228,8 @@ async function parseWorkbook(file) {
 function App() {
   const [page, setPage] = useState("overview");
   const [dataset, setDataset] = useState(null);
+  const [datasetId, setDatasetId] = useState(0);
+  const [engineStatus, setEngineStatus] = useState("checking");
   const [activeSheet, setActiveSheet] = useState("");
   const [tab, setTab] = useState("grid");
   const [query, setQuery] = useState("");
@@ -222,8 +252,51 @@ function App() {
     const numeric = columns.filter((column) => rows.some((row) => typeof row[column] === "number" && Number.isFinite(row[column]))).length;
     return { missing, duplicates, numeric, completeness: Math.round((1 - missing / total) * 100) };
   }, [rows, columns]);
+  // Basic sheet check only: completeness, exact duplicates and cached
+  // formula errors in the active sheet. It is not a full audit verdict.
+  const sheetErrorCount = useMemo(() => {
+    const errorValues = new Set(["#REF!", "#VALUE!", "#DIV/0!", "#NAME?", "#N/A", "#NUM!", "#NULL!"]);
+    const scanned = rows.reduce((sum, row) => sum + columns.filter((column) => errorValues.has(row[column])).length, 0);
+    return Math.max(currentSheet?.cachedErrorCount || 0, scanned);
+  }, [rows, columns, currentSheet]);
+  const workbookSignal = !dataset
+    ? "READY TO ANALYSE"
+    : sheetErrorCount > 0 ? "FORMULA ERRORS"
+    : metrics.completeness >= 98 && metrics.duplicates === 0 ? "NO GAPS OR DUPES"
+    : metrics.completeness >= 90 ? "REVIEW SIGNAL" : "NOISY INPUT";
+  const formulaTotal = useMemo(() => dataset?.sheets?.reduce((sum, sheet) => sum + (sheet.formulaCount || 0), 0) || 0, [dataset]);
+  const pendingEdits = dataset?.edits?.length || 0;
+  const engineLabel = engineStatus === "ready" ? "READY" : engineStatus === "offline" ? "API OFFLINE" : "CHECKING…";
+
+  const confirmDiscardEdits = useCallback(() => {
+    if (!pendingEdits) return true;
+    return window.confirm(
+      "You have " + pendingEdits + " unsaved cell edit" + (pendingEdits === 1 ? "" : "s") +
+      " in this session. Discard them and continue?"
+    );
+  }, [pendingEdits]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const base = import.meta.env.VITE_DATASENSE_API_URL || "";
+    fetch(base + "/api/health", { signal: controller.signal })
+      .then((response) => setEngineStatus(response.ok ? "ready" : "offline"))
+      .catch(() => { if (!controller.signal.aborted) setEngineStatus("offline"); });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!pendingEdits) return undefined;
+    const onBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [pendingEdits]);
 
   const openSample = useCallback(() => {
+    if (!confirmDiscardEdits()) return;
     const sheets = SAMPLE_SHEETS.map((sheet) => {
       const rows = sheet.rows.map((row) => ({ ...row }));
       const columns = Object.keys(rows[0] || {});
@@ -235,6 +308,7 @@ function App() {
         formulaCells: [], format: "sample",
       };
     });
+    setDatasetId((current) => current + 1);
     setDataset({
       name: "Illustrative three-statement model.xlsx",
       sourceFile: null, fileSize: null, format: "sample", edits: [], sheets,
@@ -245,10 +319,14 @@ function App() {
     setTab("grid");
     setQuery("");
     setError("");
-  }, []);
+  }, [confirmDiscardEdits]);
 
   const importFile = useCallback(async (file) => {
     if (!file) return;
+    if (!confirmDiscardEdits()) {
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -260,6 +338,7 @@ function App() {
       }));
       const first = sheets.find((sheet) => sheet.rows.length) || sheets[0];
       const extension = file.name.split(".").pop()?.toLowerCase();
+      setDatasetId((current) => current + 1);
       setDataset({ name: file.name, sourceFile: file, fileSize: file.size, format: extension, edits: [], sheets });
       setHistory({ past: [], future: [] });
       setActiveSheet(first.name);
@@ -272,7 +351,7 @@ function App() {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
     }
-  }, []);
+  }, [confirmDiscardEdits]);
 
   const selectSheet = useCallback((name) => {
     if (!dataset?.sheets?.some((sheet) => sheet.name === name)) return;
@@ -385,15 +464,18 @@ function App() {
   }, [history, applyHistoryOperation]);
 
   const exportCsv = useCallback(() => {
-    if (!rows.length) return;
-    const csv = Papa.unparse(rows);
+    if (!columns.length) return;
+    const csv = Papa.unparse({
+      fields: columns.map(escapeCsvCell),
+      data: rows.map((row) => columns.map((column) => escapeCsvCell(row[column]))),
+    });
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = dataset.name.replace(/\.[^.]+$/, "") + "-" + activeSheet.replace(/[^a-z0-9]+/gi, "-") + ".csv";
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, [rows, dataset, activeSheet]);
+  }, [rows, columns, dataset, activeSheet]);
 
   const exportWorkbook = useCallback(async () => {
     if (!dataset?.sourceFile || !dataset.edits?.length || busy) return;
@@ -428,6 +510,8 @@ function App() {
   }, [dataset, busy]);
 
   const closeWorkbook = () => {
+    if (!confirmDiscardEdits()) return;
+    setDatasetId((current) => current + 1);
     setDataset(null);
     setPendingNavigation(null);
     setHistory({ past: [], future: [] });
@@ -452,11 +536,16 @@ function App() {
         event.preventDefault();
         redo();
       }
+      if (!isEditingText && event.key === "/" && dataset) {
+        event.preventDefault();
+        setPage("workbooks");
+        requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus());
+      }
       if (event.key === "Escape") setSidebarOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo]);
+  }, [undo, redo, dataset]);
 
   const navButton = (id, icon, label, disabled = false) => (
     <button
@@ -528,54 +617,103 @@ function App() {
           </div>
           <div className="ds-topbar-actions">
             <div className="ds-local-pill"><ShieldCheck size={14}/><span>LOCAL MODE</span></div>
-            <button className="ds-icon-button" title="Search workbook (Ctrl+O imports a file)" onClick={() => { setPage("workbooks"); requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus()); }} disabled={!dataset}><Search size={17}/></button>
+            <button className="ds-icon-button" title="Focus workbook search (/)" onClick={() => { setPage("workbooks"); requestAnimationFrame(() => document.getElementById("ds-global-search")?.focus()); }} disabled={!dataset}><Search size={17}/></button>
             {uploadControl()}
           </div>
         </header>
 
         <main className="ds-content">
           {page === "overview" && (
-            <section className="ds-overview">
-              <div className="ds-page-heading">
-                <div>
-                  <div className="ds-eyebrow"><span/> FINANCIAL DATA, IN CLEAR VIEW</div>
-                  <h1>Make the numbers<br/><em>make sense.</em></h1>
-                  <p>One focused workspace for financial models, market data and investment research. Start with the workbook. Follow the evidence.</p>
+            <section className="ds-overview ds-overview-observatory">
+              <section
+                className="ds-observatory-hero"
+                aria-labelledby="ds-observatory-title"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); importFile(event.dataTransfer.files?.[0]); }}
+              >
+                <div className="ds-observatory-scene" aria-hidden="true">
+                  <ObservatoryBackdrop />
+                  <div className="ds-scene-coordinate">23°01′N <i/> 72°34′E</div>
+                  <div className="ds-scene-caption"><span>THE DATA OBSERVATORY</span><span>LOCAL / PRIVATE / PRECISE</span></div>
                 </div>
-                <div className="ds-heading-note"><div className="ds-heading-note-icon"><LockKeyhole size={18}/></div><div><strong>Private by design</strong><span>Files are processed locally. Cloud and AI features are optional.</span></div></div>
-              </div>
-
-              <div className="ds-overview-grid">
-                <div className="ds-import-card" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); importFile(event.dataTransfer.files?.[0]); }}>
-                  <div className="ds-card-topline"><span>01 / DATA INTAKE</span><span className="ds-ready"><i/> READY FOR A WORKBOOK</span></div>
-                  <div className="ds-import-icon"><FileSpreadsheet size={25}/></div>
-                  <h2>Bring a workbook<br/>into your workspace.</h2>
-                  <p>Open Excel or CSV files. Review every sheet, inspect formulas and work with the data without uploading it to a cloud service.</p>
-                  <div className="ds-import-actions">{uploadControl()}<span>or drag a file into this area</span></div>
-                  <div className="ds-formats"><span>XLSX</span><span>XLSM</span><span>XLS</span><span>CSV</span><kbd>CTRL + O</kbd></div>
-                  {error && <div className="ds-error" role="alert">{error}</div>}
-                </div>
-
-                <div className="ds-sample-card">
-                  <div className="ds-sample-kicker">START WITH A WORKING EXAMPLE</div>
-                  <div className="ds-sample-illustration" aria-hidden="true">
-                    <div className="ds-paper-sheet"><span/><span/><span/><span/><span/><span/></div>
-                    <div className="ds-mini-chart"><i/><i/><i/><i/><i/><i/><i/></div>
-                    <div className="ds-sample-stamp">MODEL<br/>01</div>
+                <div className="ds-observatory-copy">
+                  <div className="ds-eyebrow ds-hero-eyebrow"><span/> LOCAL-FIRST FINANCIAL OBSERVATORY</div>
+                  <h1 id="ds-observatory-title">Look closer.<br/><em>Find what matters.</em></h1>
+                  <p>A focused workbench for financial models, market data and investment research. Inspect the workbook, follow the evidence, and keep your files on your device.</p>
+                  <div className="ds-hero-actions">
+                    {uploadControl()}
+                    <button className="ds-button ds-button-outline" onClick={openSample}>Explore sample model <ArrowRight size={15}/></button>
                   </div>
-                  <h3>Explore a three-statement model.</h3>
-                  <p>A small illustrative workbook with income statement, balance sheet and cash flow sheets.</p>
-                  <button className="ds-text-button" onClick={openSample}>Open sample model <ArrowRight size={15}/></button>
+                  <div className="ds-hero-assurance">
+                    <span><ShieldCheck size={12}/></span>
+                    <b>LOCAL BY DEFAULT</b><i/>
+                    <b>NO CLOUD UPLOAD</b><i/>
+                    <b>AI OPTIONAL</b>
+                  </div>
                 </div>
+                <div className="ds-hero-index" aria-hidden="true"><strong>01</strong><small>DATA<br/>OBSERVATORY</small></div>
+                <div className="ds-hero-bottomline"><span>ANALYSE · RECONCILE · DECIDE</span><span>DRAG A WORKBOOK ANYWHERE INTO THIS SCENE</span></div>
+              </section>
+
+              {error && <div className="ds-error" role="alert">{error}</div>}
+
+              <div className="ds-section-heading ds-observatory-section-heading">
+                <div><span>THE WORKBENCH</span><h2>Built around the work.</h2></div>
+                <span>LOCAL TOOLS / FINANCIAL DATA</span>
+              </div>
+              <div className="ds-tools-grid ds-observatory-tools">
+                <article className="ds-tool-card ready">
+                  <div className="ds-tool-icon"><Table2 size={18}/></div>
+                  <div className="ds-tool-state">AVAILABLE</div>
+                  <h3>Workbook intelligence</h3>
+                  <p>Inspect sheets, profile fields, filter records and edit safely in a virtualized workbook grid.</p>
+                  <span>CSV · EXCEL · MULTI-SHEET</span>
+                </article>
+                <article className="ds-tool-card ready">
+                  <div className="ds-tool-icon"><FileCheck2 size={18}/></div>
+                  <div className="ds-tool-state">AVAILABLE</div>
+                  <h3>Formula & data integrity</h3>
+                  <p>Trace formula dependencies and review workbook structure, market-data quality and date consistency.</p>
+                  <span>FORMULA AUDIT · DATA HEALTH</span>
+                </article>
+                <article className="ds-tool-card">
+                  <div className="ds-tool-icon sage"><BarChart3 size={18}/></div>
+                  <div className="ds-tool-state">ROADMAP</div>
+                  <h3>Research & reconciliation</h3>
+                  <p>A considered foundation for valuation workflows, dataset comparison and reproducible quantitative research.</p>
+                  <span>IN DEVELOPMENT</span>
+                </article>
               </div>
 
-              <div className="ds-section-heading"><div><span>THE WORKSPACE</span><h2>Built around the work.</h2></div><span>CORE TOOLS / IN DEVELOPMENT</span></div>
-              <div className="ds-tools-grid">
-                <article className="ds-tool-card ready"><div className="ds-tool-icon"><Table2 size={18}/></div><div className="ds-tool-state">AVAILABLE</div><h3>Workbook intelligence</h3><p>Inspect sheets, review structure, filter data and work directly in a virtualized grid.</p><span>OPEN WORKBOOKS <ArrowUpRight size={13}/></span></article>
-                <article className="ds-tool-card"><div className="ds-tool-icon red"><Layers3 size={18}/></div><div className="ds-tool-state">NEXT MODULE</div><h3>Reconciliation studio</h3><p>Compare datasets, resolve exceptions and trace mismatches to source records.</p><span>IN THE ROADMAP</span></article>
-                <article className="ds-tool-card"><div className="ds-tool-icon sage"><BarChart3 size={18}/></div><div className="ds-tool-state">NEXT MODULE</div><h3>Financial & quant analysis</h3><p>Build valuation, model checks, portfolio analytics and reproducible research.</p><span>IN THE ROADMAP</span></article>
+              <div className="ds-signal-console">
+                <div className="ds-signal-copy">
+                  <div className="ds-card-topline"><span>02 / DECISION SIGNAL</span><span className="ds-signal-live"><i/> LOCAL ENGINE {engineLabel}</span></div>
+                  <h2>Turn spreadsheet noise<br/><em>into a point of view.</em></h2>
+                  <p>DataSense keeps the familiar grid, then adds the checks, context and traceability you need before a number reaches a model, memo or investment committee.</p>
+                  <div className="ds-signal-pills"><span><ShieldCheck size={13}/> LOCAL BY DEFAULT</span><span><Activity size={13}/> FORMULA AWARE</span><span><LockKeyhole size={13}/> SOURCE PRESERVED</span></div>
+                </div>
+                <div className="ds-signal-orbit" aria-hidden="true">
+                  <div className="ds-orbit orbit-one"><span/></div>
+                  <div className="ds-orbit orbit-two"><span/></div>
+                  <div className="ds-orbit orbit-three"><span/></div>
+                  <div className="ds-orbit-core"><strong>DS</strong><small>ANALYST<br/>MODE</small></div>
+                  <span className="ds-signal-coordinate coordinate-one">01 / TRACE</span>
+                  <span className="ds-signal-coordinate coordinate-two">02 / CHECK</span>
+                  <span className="ds-signal-coordinate coordinate-three">03 / DECIDE</span>
+                </div>
               </div>
-              <div className="ds-bottom-note"><div><ShieldCheck size={16}/><span><strong>Local first.</strong> No cloud account, remote AI or external upload is required for the current workbook workflow.</span></div><span>DATASENSE / 2026</span></div>
+              <div className="ds-observatory-method">
+                <div><span>01</span><strong>Bring the data</strong><small>Open a local workbook or CSV.</small></div>
+                <i/>
+                <div><span>02</span><strong>Inspect the evidence</strong><small>Profile, audit and trace the details.</small></div>
+                <i/>
+                <div><span>03</span><strong>Work with confidence</strong><small>Make safe edits and export a copy.</small></div>
+              </div>
+
+              <div className="ds-bottom-note">
+                <div><ShieldCheck size={16}/><span><strong>Private by design.</strong> Current workbook workflows run locally. No cloud account or remote AI is required.</span></div>
+                <span>DATASENSE / FINANCIAL WORKBENCH</span>
+              </div>
             </section>
           )}
 
@@ -598,7 +736,7 @@ function App() {
                     <div className="ds-title-actions">
                       <button className="ds-button ds-button-light" onClick={undo} disabled={!history.past.length} title="Undo (Ctrl+Z)"><Undo2 size={15}/> Undo</button>
                       <button className="ds-button ds-button-light" onClick={redo} disabled={!history.future.length} title="Redo (Ctrl+Y)"><Redo2 size={15}/> Redo</button>
-                      <button className="ds-button ds-button-light" onClick={exportCsv} disabled={!rows.length}><Download size={15}/> Export sheet CSV</button>
+                      <button className="ds-button ds-button-light" onClick={exportCsv} disabled={!columns.length}><Download size={15}/> Export sheet CSV</button>
                       {["xlsx", "xlsm", "xltx", "xltm"].includes(dataset.format) && (
                         <button className="ds-button ds-button-primary" onClick={exportWorkbook} disabled={!dataset.edits?.length || busy} title={dataset.edits?.length ? "Export a separate edited workbook copy" : "Edit a cell to enable workbook export"}>
                           <Save size={15}/>{busy ? "Exporting…" : "Export edited workbook"}
@@ -611,6 +749,13 @@ function App() {
                   <div className="ds-workbook-status">
                     <div><span className="ds-status-dot"/><strong>OPEN IN LOCAL SESSION</strong><span>{dataset.edits?.length || 0} pending cell edits · original file remains unchanged.</span></div>
                     <span>{activeSheet.toUpperCase()}</span>
+                  </div>
+
+                  <div className="ds-signal-rail" aria-label="Workbook signal summary">
+                    <div><span className="ds-rail-label">SHEET CHECK (BASIC)</span><strong className={workbookSignal.toLowerCase().replaceAll(" ", "-")} title="Based only on active-sheet completeness, exact duplicate rows and cached formula errors — not a full audit">{workbookSignal}</strong></div>
+                    <div><span className="ds-rail-label">WORKSHEETS</span><strong>{dataset.sheets.length}</strong></div>
+                    <div><span className="ds-rail-label">FORMULAS FOUND</span><strong>{fmt(formulaTotal)}</strong></div>
+                    <div className="ds-rail-pulse"><span className="ds-rail-label">LOCAL ENGINE</span><span className="ds-pulse-bars"><i/><i/><i/><i/></span><small>{engineLabel}</small></div>
                   </div>
 
                   <div className="ds-sheet-tabs" role="tablist" aria-label="Workbook worksheets">
@@ -645,7 +790,7 @@ function App() {
                     {tab === "grid" && (
                       <>
                         <div className="ds-grid-caption"><span><strong>{activeSheet}</strong> <i/> {fmt(rows.length)} records <i/> {columns.length} fields</span><span>EDIT IN SESSION · DOUBLE CLICK OR PRESS ENTER</span></div>
-                        <WorkbookGrid key={activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.lockedCells || currentSheet?.formulaCells || []} formulaCells={currentSheet?.formulaCells || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false} rowNumbers={currentSheet?.rowNumbers || []} columnNumbers={currentSheet?.columnNumbers || []} navigationTarget={pendingNavigation?.sheet === activeSheet ? pendingNavigation : null} onNavigationComplete={(token) => setPendingNavigation((current) => current?.token === token ? null : current)}/>
+                        <WorkbookGrid key={datasetId + ":" + activeSheet} rows={rows} columns={columns} query={query} onBulkChange={applyCellChanges} lockedCells={currentSheet?.lockedCells || currentSheet?.formulaCells || []} formulaCells={currentSheet?.formulaCells || []} formulaInventory={currentSheet?.formulaInventory || []} numberFormats={currentSheet?.numberFormats || {}} date1904={currentSheet?.date1904 || false} rowNumbers={currentSheet?.rowNumbers || []} columnNumbers={currentSheet?.columnNumbers || []} navigationTarget={pendingNavigation?.sheet === activeSheet ? pendingNavigation : null} onNavigationComplete={(token) => setPendingNavigation((current) => current?.token === token ? null : current)}/>
                         <div className="ds-grid-foot"><span><Check size={14}/> Changes apply to this session only.</span><span>{dataset.edits?.length ? "FORMULA RESULTS MAY BE STALE · RECALCULATE IN EXCEL" : "FORMULA CELLS LOCKED · CACHED RESULTS SHOWN"}</span></div>
                       </>
                     )}
@@ -660,7 +805,7 @@ function App() {
                               const values = rows.map((row) => row[column]).filter((value) => value !== null && value !== undefined && value !== "");
                               const numbers = values.filter((value) => typeof value === "number" && Number.isFinite(value));
                               const type = numbers.length === values.length ? "Numeric" : values.some((value) => typeof value === "string" && !Number.isNaN(Date.parse(value))) ? "Date / text" : "Category / text";
-                              return <tr key={column}><td><strong>{column}</strong></td><td><span className="ds-type-chip">{type}</span></td><td>{fmt(values.length)}</td><td>{fmt(new Set(values.map(String)).size)}</td><td>{numbers.length ? fmt(Math.min(...numbers)) : "—"}</td><td>{numbers.length ? fmt(Math.max(...numbers)) : "—"}</td></tr>;
+                              return <tr key={column}><td><strong>{column}</strong></td><td><span className="ds-type-chip">{type}</span></td><td>{fmt(values.length)}</td><td>{fmt(new Set(values.map(String)).size)}</td><td>{numbers.length ? fmt(numbers.reduce((a, b) => (b < a ? b : a))) : "—"}</td><td>{numbers.length ? fmt(numbers.reduce((a, b) => (b > a ? b : a))) : "—"}</td></tr>;
                             })}</tbody>
                           </table></div>
                         ) : <p className="ds-no-fields">No tabular fields were detected in this worksheet.</p>}
@@ -670,6 +815,7 @@ function App() {
                     {tab === "diagnostics" && (
                       <div className="ds-diagnostics-view">
                         <div className="ds-field-intro"><div><span>WORKBOOK INTEGRITY</span><h2>Inspect the structure.</h2></div><p>The local engine scans workbook metadata and formula cells. It does not calculate formulas or alter the source file.</p></div>
+                        <FinanceDataHealthPanel rows={rows} columns={columns} date1904={currentSheet?.date1904 || false}/>
                         <WorkbookAuditPanel file={dataset.sourceFile} sheets={dataset.sheets} activeSheet={activeSheet} onSelectSheet={selectSheet} formulaInventory={currentSheet?.formulaInventory || []} formulaCount={currentSheet?.formulaCount || 0} formulaInventoryComplete={currentSheet?.formulaInventoryComplete ?? true} cachedErrors={currentSheet?.cachedErrors || []} cachedErrorCount={currentSheet?.cachedErrorCount || 0}/>
                         <FormulaAuditPanel file={dataset.sourceFile} onNavigate={navigateToAuditCell}/>
                       </div>
