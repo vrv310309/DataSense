@@ -11,12 +11,17 @@ import pandas as pd
 def normalize_columns(frame: pd.DataFrame) -> pd.DataFrame:
     result = frame.copy()
     names: list[str] = []
-    seen: dict[str, int] = {}
+    used: set[str] = set()
     for index, raw in enumerate(result.columns, start=1):
         name = str(raw).strip() or f"column_{index}"
-        count = seen.get(name, 0)
-        seen[name] = count + 1
-        names.append(name if count == 0 else f"{name}_{count + 1}")
+        if name in used:
+            # Suffix until unique: ["A", "A_2", "A"] must not yield two "A_2".
+            suffix = 2
+            while f"{name}_{suffix}" in used:
+                suffix += 1
+            name = f"{name}_{suffix}"
+        used.add(name)
+        names.append(name)
     result.columns = names
     return result
 
@@ -48,6 +53,8 @@ def quality_summary(frame: pd.DataFrame) -> dict[str, int | float]:
 
 
 def outlier_report(frame: pd.DataFrame, method: str = "IQR", z_threshold: float = 3.0) -> pd.DataFrame:
+    if method not in {"IQR", "Z-score"}:
+        raise ValueError(f"Unknown outlier method: {method!r}. Use 'IQR' or 'Z-score'.")
     records: list[dict[str, Any]] = []
     for col in frame.select_dtypes(include=np.number).columns:
         values = pd.to_numeric(frame[col], errors="coerce").dropna()

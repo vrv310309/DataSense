@@ -7,11 +7,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .dates import to_calendar_dates
+from .dates import parse_calendar_dates, to_calendar_dates
 
 
-def _date_values(values: pd.Series) -> pd.Series:
-    return to_calendar_dates(values)
+def _date_values(values: pd.Series, *, date1904: bool = False, date_order: str = "auto") -> pd.Series:
+    return to_calendar_dates(values, date1904=date1904, date_order=date_order)
 
 
 def _issue(code: str, severity: str, message: str, rows: Iterable[int] = ()) -> dict[str, Any]:
@@ -57,14 +57,25 @@ def validate_market_data(frame: pd.DataFrame) -> dict[str, Any]:
     numeric_columns = [name for name in ("open", "high", "low", "close", "adjusted_close", "adj_close", "volume") if name in frame.columns]
     numeric: dict[str, pd.Series] = {}
     for column in numeric_columns:
+        # Booleans are not prices: pd.to_numeric(True) == 1 would silently
+        # turn a True/False column into 1.0/0.0 observations.
+        boolean = frame[column].map(lambda v: isinstance(v, (bool, np.bool_))).astype(bool)
         values = pd.to_numeric(frame[column], errors="coerce")
+        if boolean.any():
+            issues.append(_issue("boolean_value", "error", f"'{column}' contains boolean values, not numbers.", np.flatnonzero(boolean).tolist()))
+            values = values.mask(boolean).astype(float)
         numeric[column] = values
         bad = values.notna() & ~np.isfinite(values)
         if bad.any():
             issues.append(_issue("non_finite_value", "error", f"'{column}' contains infinite values.", np.flatnonzero(bad).tolist()))
-        negative = values < 0
-        if negative.any():
-            issues.append(_issue("negative_value", "error", f"'{column}' contains negative values.", np.flatnonzero(negative).tolist()))
+        if column in {"open", "high", "low", "close", "adjusted_close", "adj_close"}:
+            non_positive = values <= 0
+            if non_positive.any():
+                issues.append(_issue("non_positive_price", "error", f"'{column}' contains zero or negative prices.", np.flatnonzero(non_positive).tolist()))
+        else:
+            negative = values < 0
+            if negative.any():
+                issues.append(_issue("negative_value", "error", f"'{column}' contains negative values.", np.flatnonzero(negative).tolist()))
         if column in {"close", "open", "high", "low"} and values.isna().any():
             severity = "error" if column == "close" else "warning"
             issues.append(_issue("missing_price", severity, f"'{column}' has missing or non-numeric observations.", np.flatnonzero(values.isna()).tolist()))
@@ -119,11 +130,33 @@ def validate_returns(returns: pd.Series | pd.DataFrame, suspicious_threshold: fl
     return _report(issues, rows=int(len(frame)), numeric_columns=numeric_columns, suspicious_threshold=float(suspicious_threshold))
 
 
-def check_trading_calendar(frame: pd.DataFrame, calendar: Iterable[Any]) -> dict[str, Any]:
-    """Compare observed dates with an explicitly supplied exchange-session calendar."""
+def check_trading_calendar(
+    frame: pd.DataFrame,
+    calendar: Iterable[Any],
+    *,
+    date1904: bool = False,
+    date_order: str = "auto",
+) -> dict[str, Any]:
+    """Compare observed dates with an explicitly supplied exchange-session calendar.
+
+    Calendar entries are read with the same ``date1904``/``date_order`` rules
+    as the records. Any entry that cannot be parsed is an error: silently
+    dropping it would make a half-broken calendar look authoritative.
+    """
     if not {"ticker", "date"}.issubset(frame.columns):
         raise ValueError("Market data must contain ticker and date columns.")
-    sessions = _date_values(pd.Series(list(calendar), dtype="object")).dropna().drop_duplicates().sort_values()
+    entries = list(calendar)
+    parsed, _notes = parse_calendar_dates(
+        pd.Series(entries, dtype="object"), date1904=date1904, date_order=date_order
+    )
+    invalid = [entries[i] for i in np.flatnonzero(parsed.isna())]
+    if invalid:
+        shown = ", ".join(repr(value) for value in invalid[:5])
+        raise ValueError(
+            f"Trading calendar contains {len(invalid)} entr"
+            f"{'y' if len(invalid) == 1 else 'ies'} that could not be read as dates: {shown}."
+        )
+    sessions = parsed.drop_duplicates().sort_values()
     if sessions.empty:
         raise ValueError("Provide at least one valid trading-calendar session.")
     observed = pd.DataFrame({

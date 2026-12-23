@@ -17,6 +17,12 @@ EXCEL_EXTENSIONS = {".xlsx", ".xlsm", ".xltx", ".xltm"}
 CSV_EXTENSIONS = {".csv"}
 MAX_FORMULA_SCAN_CELLS = 2_000_000
 MAX_FORMULA_SAMPLES = 100
+# Archive-expansion limits, matching formula_audit._validate_archive so the
+# inspector cannot be used to bypass them with a zip bomb.
+MAX_ARCHIVE_ENTRIES = 10_000
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
+MAX_ARCHIVE_MEMBER_BYTES = 100 * 1024 * 1024
+MAX_COMPRESSION_RATIO = 200
 
 
 class WorkbookInspectionError(ValueError):
@@ -73,6 +79,32 @@ def _inspect_csv(filename: str, content: bytes) -> dict[str, Any]:
     }
 
 
+def _validate_archive(content: bytes) -> None:
+    """Reject zip bombs from the central directory, before openpyxl parses."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            members = archive.infolist()
+            if len(members) > MAX_ARCHIVE_ENTRIES:
+                raise WorkbookInspectionError("Workbook archive contains too many files to inspect safely.")
+            total = 0
+            for item in members:
+                if item.is_dir():
+                    continue
+                total += item.file_size
+                if item.file_size > MAX_ARCHIVE_MEMBER_BYTES:
+                    raise WorkbookInspectionError("A workbook component is too large to inspect safely.")
+                if item.file_size > 1_000_000 and item.file_size / max(item.compress_size, 1) > MAX_COMPRESSION_RATIO:
+                    raise WorkbookInspectionError("Workbook archive has an unsafe compression ratio.")
+                if total > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+                    raise WorkbookInspectionError("Workbook expands beyond the local inspection size limit.")
+    except WorkbookInspectionError:
+        raise
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        raise WorkbookInspectionError(
+            "This file is not a valid modern Excel workbook or is damaged."
+        ) from exc
+
+
 def _inspect_excel(filename: str, suffix: str, content: bytes) -> dict[str, Any]:
     stream = io.BytesIO(content)
     if not zipfile.is_zipfile(stream):
@@ -80,6 +112,7 @@ def _inspect_excel(filename: str, suffix: str, content: bytes) -> dict[str, Any]
             "This file is not a valid modern Excel workbook or is damaged."
         )
     stream.seek(0)
+    _validate_archive(content)
 
     try:
         workbook = load_workbook(

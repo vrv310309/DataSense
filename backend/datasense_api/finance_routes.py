@@ -60,7 +60,15 @@ def validate_finance_dataset(payload: FinanceValidationRequest) -> dict[str, Any
         "stale_prices": detect_stale_prices(frame, payload.max_stale_days),
     }
     if payload.calendar is not None:
-        result["trading_calendar"] = check_trading_calendar(frame, payload.calendar)
+        try:
+            result["trading_calendar"] = check_trading_calendar(
+                frame,
+                payload.calendar,
+                date1904=payload.date1904,
+                date_order=payload.date_order,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return_column = "returns" if "returns" in frame.columns else "return" if "return" in frame.columns else None
     if return_column:
         result["return_checks"] = validate_returns(frame[return_column])

@@ -31,18 +31,28 @@ def normalize_columns(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, str]
     Returns the renamed frame and a ``{original: canonical}`` mapping for display.
     """
     mapping: dict[str, str] = {}
-    taken: set[str] = set(str(c) for c in frame.columns if canonical_name(c) == str(c))
-    rename: dict[object, str] = {}
+    taken: set[str] = set()
+    new_columns: list[object] = []
     for column in frame.columns:
         canon = canonical_name(column)
         if canon is None:
+            new_columns.append(column)
             continue
-        if str(column) == canon:           # already canonical: always keep as-is
-            mapping[str(column)] = canon
-            continue
-        if canon in taken:                 # a canonical column already exists; leave this one alone
+        if canon in taken:
+            # Later duplicate of an already-claimed canonical name. First
+            # match wins, in column order, even if this column is already
+            # spelled canonically; keep its data under a distinct name so
+            # it cannot shadow (or duplicate) the winning column.
+            base = f"{column} (duplicate)"
+            name, suffix = base, 2
+            while name in taken or name in new_columns:
+                name = f"{base} {suffix}"
+                suffix += 1
+            new_columns.append(name)
             continue
         taken.add(canon)
-        rename[column] = canon
+        new_columns.append(canon)
         mapping[str(column)] = canon
-    return frame.rename(columns=rename), mapping
+    result = frame.copy()
+    result.columns = new_columns
+    return result, mapping
