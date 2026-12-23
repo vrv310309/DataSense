@@ -9,6 +9,11 @@ venv/
 Thumbs.db
 *.log
 
+# Frontend build artifacts and installed dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
 # Generated locally by the Forma observatory model build
 frontend/public/models/grand-observatory.glb
 frontend/public/models/grand-observatory-preview.png
