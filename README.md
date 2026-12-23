@@ -119,3 +119,7 @@ The React development server and API are configured to bind to loopback by defau
 ## Contributing
 
 Bug reports should include the operating system, Python and Node versions, the exact command, the complete error output and (where possible) a small synthetic workbook that reproduces the issue. Never attach confidential financial workbooks or personal data to a public issue.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
