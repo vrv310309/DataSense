@@ -10,7 +10,7 @@ DataSense combines a React + Vite workbench with a Python + FastAPI local servic
 - Import CSV and Excel-family files in the browser, including multi-sheet workbooks.
 - Inspect workbook structure and formula inventory through the local API.
 - Review formula findings and trace supported formula precedents/dependents.
-- Run deterministic finance-data checks, including date/price structure and point-in-time data validation.
+- Run deterministic finance-data checks, including date/price structure validation.
 - Review and edit supported cells in a session; formula and protected cells are locked.
 - Export supported Excel-family workbooks as a separate edited copy.
 - Use the official SheetJS 0.20.3 distribution for browser-side Excel parsing; the old npm-registry release is outdated and has known advisories.

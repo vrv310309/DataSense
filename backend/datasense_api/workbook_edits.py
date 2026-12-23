@@ -189,8 +189,38 @@ def _validate_cell_ref(cell_ref: str) -> None:
         raise WorkbookEditError(f"'{cell_ref}' is outside Excel's worksheet limits.")
 
 
+MAX_CELL_TEXT_LENGTH = 32_767  # Excel's per-cell character limit
+# Excel stores numbers as IEEE-754 doubles and displays at most 15 significant
+# digits; a larger integer would be silently rounded on open, so reject it
+# instead of writing a value Excel cannot represent exactly.
+MAX_EXACT_INTEGER = 999_999_999_999_999  # largest 15-digit integer
+
+
 def _validate_value(value: Any, index: int) -> None:
-    if value is None or isinstance(value, (str, bool, int)):
+    if value is None or isinstance(value, bool):
+        return
+    if isinstance(value, str):
+        if len(value) > MAX_CELL_TEXT_LENGTH:
+            raise WorkbookEditError(
+                f"Change {index} text is {len(value):,} characters; Excel cells "
+                f"hold at most {MAX_CELL_TEXT_LENGTH:,} characters."
+            )
+        for char in value:
+            code = ord(char)
+            # XML 1.0 forbids most C0 controls, lone surrogates and U+FFFE/U+FFFF;
+            # writing them would produce a workbook Excel refuses to open.
+            if (code < 0x20 and char not in "\t\n\r") or 0xD800 <= code <= 0xDFFF or code in (0xFFFE, 0xFFFF):
+                raise WorkbookEditError(
+                    f"Change {index} text contains a control character "
+                    f"(U+{code:04X}) that cannot be stored in an Excel cell."
+                )
+        return
+    if isinstance(value, int):
+        if abs(value) > MAX_EXACT_INTEGER:
+            raise WorkbookEditError(
+                f"Change {index} integer has more than 15 significant digits; "
+                "Excel would silently round it. Send it as text to preserve it exactly."
+            )
         return
     if isinstance(value, float) and isfinite(value):
         return

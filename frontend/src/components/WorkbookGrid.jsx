@@ -32,8 +32,8 @@ function coerceValue(raw, current, format, date1904) {
   }
   const hasNumericMask = /[0#?]/.test(cleanFormat) && !looksLikeDate;
   const numericText = text.trim().replace(/,/g, "");
-  const numericLiteral = /^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(numericText);
-  const preserveLeadingZeroId = /^0\\d+$/.test(numericText);
+  const numericLiteral = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(numericText);
+  const preserveLeadingZeroId = /^0\d+$/.test(numericText);
   if ((typeof current === "number" || (current == null && numericLiteral && (hasNumericMask || !preserveLeadingZeroId))) && numericText !== "") {
     const percentInput = hasNumericMask && String(format).includes("%") && numericText.endsWith("%");
     const numeric = Number(percentInput ? numericText.slice(0, -1) : numericText);
@@ -162,7 +162,12 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
     setEditing(null);
   }
 
+  function isEditableTarget(target) {
+    return ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName) || target?.isContentEditable;
+  }
+
   function handleCopy(event) {
+    if (isEditableTarget(event.target)) return;
     const entry = visibleRows[selected.viewRow];
     const column = columns[selected.column];
     if (!entry || !column) return;
@@ -171,6 +176,7 @@ export default function WorkbookGrid({ rows = [], columns = [], query = "", onBu
   }
 
   function handlePaste(event) {
+    if (isEditableTarget(event.target)) return;
     const pasted = event.clipboardData.getData("text/plain");
     if (!pasted || !visibleRows.length) return;
     const matrix = pasted.replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n$/, "").split("\n").map((line) => line.split("\t"));

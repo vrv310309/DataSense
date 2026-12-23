@@ -710,3 +710,5 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #6d8e
   .ds-observatory-copy{animation:none}
   .ds-observatory-tools .ds-tool-card{transition:none}
 }
+.ds-signal-rail strong.no-gaps-or-dupes{color:#397b66}
+.ds-signal-rail strong.formula-errors{color:#b34a4a}

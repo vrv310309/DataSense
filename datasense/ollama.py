@@ -16,6 +16,12 @@ def _local_base_url(base_url: str) -> str:
     parsed = urlparse(value)
     if parsed.scheme not in {"http", "https"} or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
         raise OllamaError("For privacy, DataSense only connects to an Ollama server on this computer (localhost).")
+    if parsed.username or parsed.password:
+        raise OllamaError("The Ollama URL must not contain credentials.")
+    if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+        # A path would let the "Ollama" URL point at some other local HTTP
+        # service (e.g. http://localhost:2375/v1.24/containers/...).
+        raise OllamaError("The Ollama URL must be just a host and port, with no path, query or fragment.")
     return value
 
 
@@ -27,7 +33,15 @@ def list_models(base_url: str = "http://localhost:11434") -> list[str]:
         payload = response.json()
     except requests.RequestException as exc:
         raise OllamaError(f"Could not reach Ollama: {exc}") from exc
-    return sorted(model.get("name", "") for model in payload.get("models", []) if model.get("name"))
+    except ValueError as exc:  # non-JSON body
+        raise OllamaError("Ollama returned a response that was not valid JSON.") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("models", []), list):
+        raise OllamaError("Ollama returned an unexpected model-list response.")
+    return sorted(
+        model["name"]
+        for model in payload.get("models", [])
+        if isinstance(model, dict) and isinstance(model.get("name"), str) and model["name"]
+    )
 
 
 def dataframe_context(frame: pd.DataFrame, sample_rows: int = 8) -> str:
@@ -73,10 +87,19 @@ def ask_dataset(
             timeout=(5, 180),
         )
         response.raise_for_status()
-        answer = response.json().get("message", {}).get("content", "").strip()
+        payload = response.json()
+        message = payload.get("message") if isinstance(payload, dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str):
+            raise OllamaError("Ollama returned an unexpected chat response.")
+        answer = content.strip()
         if not answer:
             raise OllamaError("Ollama returned an empty response.")
         return answer
+    except OllamaError:
+        raise
+    except ValueError as exc:  # non-JSON body
+        raise OllamaError("Ollama returned a response that was not valid JSON.") from exc
     except requests.Timeout as exc:
         raise OllamaError("Ollama took too long to respond. Try a smaller model or a shorter question.") from exc
     except requests.RequestException as exc:
