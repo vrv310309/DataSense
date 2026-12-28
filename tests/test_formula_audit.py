@@ -131,3 +131,40 @@ def test_formula_reference_to_3d_range_is_not_called_broken():
     report = audit_workbook("three-d.xlsx", out.getvalue())
     assert not by_code(report, "broken_reference")
     assert by_code(report, "unsupported_reference")
+
+
+def test_large_range_precedents_use_index_not_full_sheet_scan():
+    import time
+    from backend.datasense_api.formula_audit import FormulaCell, FormulaModel, Ref
+    model = FormulaModel(sheets=["S"])
+    # 8,000 formulas in column B, each referencing a huge range in column C
+    # that contains only two formulas. The old implementation scanned all
+    # 8,002 sheet formulas per query (quadratic); the index must not.
+    targets = [FormulaCell("S", 5, 3, "=1+1"), FormulaCell("S", 99999, 3, "=2+2")]
+    for cell in targets:
+        model.formulas[cell.key] = cell
+        model.by_sheet["S"].append(cell)
+    for row in range(1, 8001):
+        cell = FormulaCell("S", row, 2, "=SUM($C$1:$C$100000)",
+                           refs=[Ref("range", "S", (3, 1, 3, 100000), "$C$1:$C$100000")])
+        model.formulas[cell.key] = cell
+        model.by_sheet["S"].append(cell)
+    start = time.perf_counter()
+    assert model.cycles() == []
+    elapsed = time.perf_counter() - start
+    assert elapsed < 2.0, f"cycle scan took {elapsed:.2f}s for 8k large-range formulas"
+    sample = model.formulas[("S", 1, 2)]
+    assert {c.key for c in model.precedents(sample)} == {c.key for c in targets}
+
+
+def test_precedents_limit_bounds_neighbour_computation():
+    from backend.datasense_api.formula_audit import FormulaCell, FormulaModel, Ref
+    model = FormulaModel(sheets=["S"])
+    for row in range(1, 501):
+        cell = FormulaCell("S", row, 1, "=1+1")
+        model.formulas[cell.key] = cell
+        model.by_sheet["S"].append(cell)
+    probe = FormulaCell("S", 1, 2, "=SUM($A$1:$A$500)",
+                        refs=[Ref("range", "S", (1, 1, 1, 500), "$A$1:$A$500")])
+    assert len(model.precedents(probe)) == 500
+    assert len(model.precedents(probe, limit=10)) == 11  # stops just past the cap
