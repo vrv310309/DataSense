@@ -4,6 +4,8 @@ from __future__ import annotations
 from itertools import combinations
 from typing import Any
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -191,3 +193,32 @@ def automatic_insights(frame: pd.DataFrame) -> list[str]:
         if float(worst["Missing (%)"]) > 0:
             notes.append(f"'{worst['Column']}' has the most missing data ({worst['Missing (%)']}%).")
     return notes
+
+
+_FORMULA_PREFIX = re.compile(r"^[\t\r ]*[=+\-@]")
+
+
+def escape_formula_cell(value: Any) -> Any:
+    """Neutralise spreadsheet formula injection in exported cells.
+
+    A text cell starting with =, +, - or @ (optionally after tab/CR/space)
+    would execute as a formula when the export is opened in a spreadsheet
+    app. Prefixing with an apostrophe keeps it text. Mirrors the frontend
+    CSV escaping so both products behave identically.
+    """
+    if isinstance(value, str) and _FORMULA_PREFIX.match(value):
+        return "'" + value
+    return value
+
+
+def sanitize_frame_for_export(frame: pd.DataFrame) -> pd.DataFrame:
+    """Copy of ``frame`` with formula-like text cells, column names and
+    index labels escaped, safe for CSV/Excel export."""
+    result = frame.copy()
+    for col in result.columns:
+        if result[col].dtype == object:
+            result[col] = result[col].map(escape_formula_cell)
+    result.columns = [escape_formula_cell(str(col)) for col in result.columns]
+    if result.index.dtype == object:
+        result.index = [escape_formula_cell(label) for label in result.index]
+    return result

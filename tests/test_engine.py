@@ -84,3 +84,26 @@ def test_top_correlations_returns_sorted_relationships():
     result = top_correlations(frame)
     assert len(result) == 3
     assert abs(result.iloc[0]["Correlation"]) == pytest.approx(1.0)
+
+
+def test_export_sanitizer_neutralises_formula_injection():
+    import io
+    import pandas as pd
+    from openpyxl import load_workbook
+    from datasense.engine import escape_formula_cell, sanitize_frame_for_export
+    frame = pd.DataFrame({"=cmd": ["=2+2", "+SUM(A1:A2)", "-2+3", "@SUM(1)", " =HYPERLINK(1)", "safe", -5]})
+    safe = sanitize_frame_for_export(frame)
+    assert list(safe.columns) == ["'=cmd"]
+    assert safe.iloc[0, 0] == "'=2+2"
+    assert safe.iloc[5, 0] == "safe"
+    assert safe.iloc[6, 0] == -5  # numbers untouched
+    assert escape_formula_cell("plain") == "plain"
+    # CSV and Excel exports must not contain a live formula.
+    assert "'=2+2" in safe.to_csv(index=False)
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        safe.to_excel(writer, index=False)
+    buffer.seek(0)
+    sheet = load_workbook(buffer).active
+    assert sheet["A2"].data_type != "f"
+    assert sheet["A2"].value == "'=2+2"
