@@ -12,6 +12,7 @@ import FormulaAuditPanel from "./components/FormulaAuditPanel.jsx";
 import FinanceDataHealthPanel from "./components/FinanceDataHealthPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
 import ObservatoryBackdrop from "./components/ObservatoryBackdrop.jsx";
+import { apiFetch, friendlyApiError } from "./api.js";
 
 const SAMPLE_SHEETS = [
   {
@@ -278,8 +279,7 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const base = import.meta.env.VITE_DATASENSE_API_URL || "";
-    fetch(base + "/api/health", { signal: controller.signal })
+    apiFetch("/api/health", { signal: controller.signal, timeoutMs: 5000 })
       .then((response) => setEngineStatus(response.ok ? "ready" : "offline"))
       .catch(() => { if (!controller.signal.aborted) setEngineStatus("offline"); });
     return () => controller.abort();
@@ -485,8 +485,7 @@ function App() {
       const body = new FormData();
       body.append("file", dataset.sourceFile, dataset.sourceFile.name);
       body.append("changes", JSON.stringify(dataset.edits));
-      const base = import.meta.env.VITE_DATASENSE_API_URL || "";
-      const response = await fetch(base + "/api/workbooks/export", { method: "POST", body });
+      const response = await apiFetch("/api/workbooks/export", { method: "POST", body });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
         throw new Error(payload.detail || ("Workbook export failed (" + response.status + ")."));
@@ -501,9 +500,7 @@ function App() {
       anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
-      setError(cause?.message?.includes("fetch")
-        ? "The local DataSense engine is not running. Start it with npm run api from the frontend directory."
-        : cause?.message || "The workbook could not be exported.");
+      setError(friendlyApiError(cause, "The workbook could not be exported."));
     } finally {
       setBusy(false);
     }

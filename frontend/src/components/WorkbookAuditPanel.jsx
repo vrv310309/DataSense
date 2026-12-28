@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, FileCheck2, FileSpreadsheet, RefreshCw, Sheet, ShieldCheck } from "lucide-react";
 import "../workbook-audit.css";
+import { apiJson, friendlyApiError, requireShape } from "../api.js";
 
 export default function WorkbookAuditPanel({
   file,
@@ -24,22 +25,11 @@ export default function WorkbookAuditPanel({
     try {
       const body = new FormData();
       body.append("file", file, file.name);
-      const base = import.meta.env.VITE_DATASENSE_API_URL || "";
-      const response = await fetch(base + "/api/workbooks/inspect", {
-        method: "POST",
-        body,
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(payload.detail || ("Local inspection failed (" + response.status + ")."));
-      }
+      const payload = await apiJson("/api/workbooks/inspect", { method: "POST", body },
+        (value) => requireShape(value, { file: "object", warnings: "array" }, "inspection response"));
       setReport(payload);
     } catch (cause) {
-      setError(
-        cause?.message?.includes("fetch")
-          ? "The local DataSense engine is not running. Open another terminal, enter frontend and run npm run api."
-          : cause?.message || "The workbook could not be inspected.",
-      );
+      setError(friendlyApiError(cause, "The workbook could not be inspected."));
       setReport(null);
     } finally {
       setBusy(false);

@@ -4,6 +4,7 @@ import {
   RefreshCw, ScanSearch, ShieldCheck,
 } from "lucide-react";
 import "../formula-audit.css";
+import { apiJson, friendlyApiError, requireShape } from "../api.js";
 
 const SEVERITY = {
   error: { label: "Errors", Icon: AlertCircle },
@@ -34,17 +35,14 @@ async function post(path, file, fields = {}) {
   const body = new FormData();
   body.append("file", file, file.name);
   Object.entries(fields).forEach(([key, value]) => body.append(key, String(value)));
-  const base = import.meta.env.VITE_DATASENSE_API_URL || "";
-  const response = await fetch(base + path, { method: "POST", body });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.detail || "Local formula audit failed (" + response.status + ").");
-  return payload;
+  const shape = path.endsWith("/trace")
+    ? { precedents: "array", dependents: "array" }
+    : { summary: "object", "summary.formula_count": "number", findings: "array", limitations: "array" };
+  return apiJson(path, { method: "POST", body }, (payload) => requireShape(payload, shape, "audit response"));
 }
 
 function friendly(error) {
-  return error?.message?.includes("fetch")
-    ? "The local DataSense engine is not running. Start it with npm run api from the frontend directory."
-    : error?.message || "The workbook could not be audited.";
+  return friendlyApiError(error, "The workbook could not be audited.");
 }
 
 function PrecedentNode({ node }) {
@@ -167,7 +165,7 @@ export default function FormulaAuditPanel({ file, onNavigate }) {
             <div className="fa-list" role="list">
               {!visible.length && <div className="fa-empty">No findings in this category.</div>}
               {visible.map((item) => {
-                const Icon = SEVERITY[item.severity].Icon;
+                const Icon = (SEVERITY[item.severity] || SEVERITY.info).Icon;
                 return (
                   <button key={item.id} role="listitem" className={"fa-item fa-sev-" + item.severity + (selected === item.id ? " selected" : "")} onClick={() => inspectCell(item)}>
                     <Icon size={15}/>
