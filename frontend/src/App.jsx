@@ -12,6 +12,7 @@ import FormulaAuditPanel from "./components/FormulaAuditPanel.jsx";
 import FinanceDataHealthPanel from "./components/FinanceDataHealthPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
 import ObservatoryBackdrop from "./components/ObservatoryBackdrop.jsx";
+import { escapeCsvCell, uniqueHeaders } from "./workbook-utils.js";
 
 const SAMPLE_SHEETS = [
   {
@@ -62,32 +63,6 @@ const SAMPLE_SHEETS = [
 
 const fmt = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value);
 const bytes = (size) => size < 1024 * 1024 ? (size / 1024).toFixed(0) + " KB" : (size / 1024 / 1024).toFixed(2) + " MB";
-
-function uniqueHeaders(headerRow, columnCount) {
-  const used = new Set();
-  return Array.from({ length: columnCount }, (_, index) => {
-    const raw = headerRow[index];
-    let base = raw == null || String(raw).trim() === "" ? "Column " + (index + 1) : String(raw);
-    // "__proto__" as an object key would vanish into the prototype instead
-    // of holding the column's values, so rename it visibly.
-    if (base === "__proto__") base = "__proto__ (renamed)";
-    let name = base;
-    let suffix = 1;
-    while (used.has(name)) {
-      name = base + "_" + suffix;
-      suffix += 1;
-    }
-    used.add(name);
-    return name;
-  });
-}
-
-// Neutralise spreadsheet formula injection in exported CSV: a text cell
-// starting with =, +, - or @ (optionally after tab/CR/space) would be
-// executed as a formula when the file is opened in a spreadsheet app.
-function escapeCsvCell(value) {
-  return typeof value === "string" && /^[\t\r ]*[=+\-@]/.test(value) ? "'" + value : value;
-}
 
 const MAX_BROWSER_MB = Number(import.meta.env.VITE_DATASENSE_MAX_UPLOAD_MB || 30);
 
