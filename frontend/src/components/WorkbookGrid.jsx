@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { ArrowDown, ArrowUp, Clipboard, Filter, Pencil, Search } from "lucide-react";
 import "../workbook-grid.css";
+import { coerceValue } from "../workbook-utils.js";
 
 const ROW_HEIGHT = 38;
 const OVERSCAN = 8;
@@ -14,37 +15,6 @@ function formatCell(value, rowIndex, columnIndex, numberFormats) {
   }
   if (typeof value === "number") return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 8 }).format(value);
   return String(value);
-}
-
-function coerceValue(raw, current, format, date1904) {
-  const text = String(raw);
-  if (text === "") return null;
-  const cleanFormat = String(format || "").split(";")[0]
-    .replace(/"[^"]*"/g, "")
-    .replace(/\\./g, "")
-    .replace(/\[[^\]]*\]/g, "");
-  const looksLikeDate = Boolean(format && XLSX.SSF.is_date(format));
-  if (looksLikeDate && /^\d{4}-\d{2}-\d{2}$/.test(text.trim())) {
-    const date = new Date(text.trim() + "T00:00:00Z");
-    if (!Number.isNaN(date.getTime())) {
-      return (date.getTime() - (date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30))) / 86400000;
-    }
-  }
-  const hasNumericMask = /[0#?]/.test(cleanFormat) && !looksLikeDate;
-  const numericText = text.trim().replace(/,/g, "");
-  const numericLiteral = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(numericText);
-  const preserveLeadingZeroId = /^0\d+$/.test(numericText);
-  if ((typeof current === "number" || (current == null && numericLiteral && (hasNumericMask || !preserveLeadingZeroId))) && numericText !== "") {
-    const percentInput = hasNumericMask && String(format).includes("%") && numericText.endsWith("%");
-    const numeric = Number(percentInput ? numericText.slice(0, -1) : numericText);
-    if (Number.isFinite(numeric)) return percentInput ? numeric / 100 : numeric;
-  }
-  if (typeof current === "boolean") {
-    const value = text.trim().toLowerCase();
-    if (["true", "1", "yes"].includes(value)) return true;
-    if (["false", "0", "no"].includes(value)) return false;
-  }
-  return raw;
 }
 
 export default function WorkbookGrid({ rows = [], columns = [], query = "", onBulkChange, lockedCells = [], formulaCells = [], formulaInventory = [], numberFormats = {}, date1904 = false, rowNumbers = [], columnNumbers = [], navigationTarget = null, onNavigationComplete }) {
