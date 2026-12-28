@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck } from "lucide-react";
 import "../finance-data-health.css";
 
-const API = import.meta.env.VITE_DATASENSE_API_URL || "";
+import { apiJson, friendlyApiError, requireShape } from "../api.js";
 const MAX_ROWS = 50000;
 const MAX_COLUMNS = 250;
 
@@ -50,23 +50,23 @@ export default function FinanceDataHealthPanel({ rows = [], columns = [], date19
     const timer = window.setTimeout(() => {
       setBusy(true);
       const records = rows.map((row) => Object.fromEntries(plan.picked.map((column) => [column, row[column] ?? null])));
-      fetch(API + "/api/finance/validate", {
+      apiJson("/api/finance/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ records, date1904 }),
         signal: controller.signal,
+      }, (payload) => {
+        if (payload.applicable) {
+          requireShape(payload, {
+            "dataset.rows": "number", "market_data.issues": "array",
+            "market_data.metrics.tickers": "number", "stale_prices.issues": "array",
+          }, "finance validation response");
+        }
       })
-        .then(async (response) => {
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(payload.detail || "Finance data validation failed.");
-          return payload;
-        })
         .then((payload) => { if (active) setReport(payload); })
         .catch((cause) => {
           if (active && cause.name !== "AbortError") {
-            setError(cause.message?.includes("fetch")
-              ? "The local DataSense API is unavailable. Start the API service to run finance data checks."
-              : cause.message || "Finance data validation failed.");
+            setError(friendlyApiError(cause, "Finance data validation failed."));
           }
         })
         .finally(() => { if (active) setBusy(false); });
@@ -74,7 +74,7 @@ export default function FinanceDataHealthPanel({ rows = [], columns = [], date19
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
   }, [rows, columns, plan, date1904]);
 
-  const issues = report?.applicable ? [...report.market_data.issues, ...report.stale_prices.issues] : [];
+  const issues = report?.applicable ? [...(report.market_data?.issues || []), ...(report.stale_prices?.issues || [])] : [];
   const notes = report?.date_notes || [];
 
   return (
