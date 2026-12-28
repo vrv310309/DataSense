@@ -12,8 +12,8 @@ import FormulaAuditPanel from "./components/FormulaAuditPanel.jsx";
 import FinanceDataHealthPanel from "./components/FinanceDataHealthPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
 import ObservatoryBackdrop from "./components/ObservatoryBackdrop.jsx";
-import { escapeCsvCell, uniqueHeaders } from "./workbook-utils.js";
 import { apiFetch, friendlyApiError } from "./api.js";
+import { escapeCsvCell, uniqueHeaders } from "./workbook-utils.js";
 
 const SAMPLE_SHEETS = [
   {
