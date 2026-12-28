@@ -1,6 +1,7 @@
 """Read-only formula analysis and dependency tracing for modern Excel workbooks."""
 from __future__ import annotations
 
+import bisect
 import hashlib
 import io
 import re
@@ -91,6 +92,7 @@ class FormulaModel:
     external_link_count: int = 0
     cycle_scan_complete: bool = True
     by_sheet: dict[str, list[FormulaCell]] = field(default_factory=lambda: defaultdict(list))
+    _index: dict[str, tuple[dict[int, list[tuple[int, FormulaCell]]], dict[int, list[tuple[int, FormulaCell]]]]] | None = field(default=None, repr=False)
 
     def expand(self, formula: FormulaCell) -> list[Ref]:
         expanded = []
@@ -101,24 +103,42 @@ class FormulaModel:
                 expanded.append(ref)
         return expanded
 
-    def precedents(self, formula: FormulaCell) -> list[FormulaCell]:
-        found = {}
+    def _sheet_index(self, sheet: str):
+        """Per-sheet column/row indexes so range lookups cost O(matches),
+        not O(all formulas on the sheet). Built once, lazily."""
+        if self._index is None:
+            self._index = {}
+            for name, cells in self.by_sheet.items():
+                by_col: dict[int, list[tuple[int, FormulaCell]]] = defaultdict(list)
+                by_row: dict[int, list[tuple[int, FormulaCell]]] = defaultdict(list)
+                for cell in cells:
+                    by_col[cell.col].append((cell.row, cell))
+                    by_row[cell.row].append((cell.col, cell))
+                for entries in list(by_col.values()) + list(by_row.values()):
+                    entries.sort(key=lambda entry: entry[0])
+                self._index[name] = (dict(by_col), dict(by_row))
+        return self._index.get(sheet, ({}, {}))
+
+    def precedents(self, formula: FormulaCell, limit: int | None = None) -> list[FormulaCell]:
+        found: dict[tuple[str, int, int], FormulaCell] = {}
         for ref in self.expand(formula):
-            if ref.kind != "range" or not ref.bounds:
+            if ref.kind != "range" or not ref.bounds or not ref.sheet:
                 continue
             min_col, min_row, max_col, max_row = ref.bounds
-            area = (max_col - min_col + 1) * (max_row - min_row + 1)
-            sheet_formulas = self.by_sheet.get(ref.sheet or "", [])
-            if area <= min(len(sheet_formulas), 2048):
-                for row in range(min_row, max_row + 1):
-                    for col in range(min_col, max_col + 1):
-                        item = self.formulas.get((ref.sheet, row, col))
-                        if item:
-                            found[item.key] = item
+            by_col, by_row = self._sheet_index(ref.sheet)
+            # Walk the narrower dimension; bisect bounds the other.
+            if max_col - min_col <= max_row - min_row:
+                lanes = ((by_col.get(col, []), min_row, max_row) for col in range(min_col, max_col + 1))
             else:
-                for item in sheet_formulas:
-                    if ref.contains(item.sheet, item.row, item.col):
-                        found[item.key] = item
+                lanes = ((by_row.get(row, []), min_col, max_col) for row in range(min_row, max_row + 1))
+            for entries, low, high in lanes:
+                start = bisect.bisect_left(entries, low, key=lambda entry: entry[0])
+                for pos, item in entries[start:]:
+                    if pos > high:
+                        break
+                    found[item.key] = item
+                    if limit is not None and len(found) > limit:
+                        return list(found.values())
         return list(found.values())
 
     def dependents(self, sheet: str, row: int, col: int) -> list[FormulaCell]:
@@ -129,7 +149,7 @@ class FormulaModel:
         graph = {}
         edges = 0
         for key, formula in self.formulas.items():
-            neighbours = [item.key for item in self.precedents(formula)]
+            neighbours = [item.key for item in self.precedents(formula, limit=MAX_GRAPH_EDGES - edges)]
             edges += len(neighbours)
             if edges > MAX_GRAPH_EDGES:
                 self.cycle_scan_complete = False
