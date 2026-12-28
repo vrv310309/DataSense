@@ -7,7 +7,9 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "api": "cd .. && python3 -m uvicorn backend.datasense_api.main:app --host 127.0.0.1 --port 8765 --reload"
+    "api": "cd .. && python3 -m uvicorn backend.datasense_api.main:app --host 127.0.0.1 --port 8765 --reload",
+    "test": "vitest run",
+    "lint": "eslint src"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -17,7 +19,11 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.5"
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "vite": "^6.0.5",
+    "vitest": "^2.1.9"
   }
 }
