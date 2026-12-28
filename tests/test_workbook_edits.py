@@ -185,3 +185,51 @@ def test_protects_array_formula_ranges_and_merged_cell_interiors() -> None:
             content,
             [{"sheet": "Model", "cell": "E4", "value": "Merged interior"}],
         )
+
+
+def test_protected_sheet_locked_cells_rejected_unlocked_allowed() -> None:
+    from openpyxl.styles import Protection
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Model"
+    sheet["A1"] = 1
+    sheet["B1"] = 2
+    sheet["B1"].protection = Protection(locked=False)
+    sheet.protection.sheet = True
+    output = BytesIO()
+    workbook.save(output)
+    content = output.getvalue()
+    with pytest.raises(WorkbookEditError, match="protected sheet"):
+        apply_workbook_edits("m.xlsx", content, [{"sheet": "Model", "cell": "A1", "value": 9}])
+    edited = apply_workbook_edits("m.xlsx", content, [{"sheet": "Model", "cell": "B1", "value": 9}])
+    assert load_workbook(BytesIO(edited))["Model"]["B1"].value == 9
+
+
+def test_dimension_grows_to_cover_new_cells_and_export_verifies() -> None:
+    edited = apply_workbook_edits(
+        "m.xlsx", make_workbook(),
+        [{"sheet": "Model", "cell": "Z50", "value": "far away"}],
+    )
+    with zipfile.ZipFile(BytesIO(edited)) as archive:
+        xml = archive.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    assert 'ref="A1:Z50"' in xml
+    assert load_workbook(BytesIO(edited))["Model"]["Z50"].value == "far away"
+
+
+def test_calcpr_inserted_in_schema_order() -> None:
+    original = make_workbook()
+    package = BytesIO()
+    with zipfile.ZipFile(BytesIO(original)) as source, zipfile.ZipFile(package, "w") as target:
+        for info in source.infolist():
+            payload = source.read(info.filename)
+            if info.filename == "xl/workbook.xml":
+                xml = payload.decode("utf-8")
+                xml = xml.replace("</workbook>", '<extLst><ext uri="{x}"/></extLst></workbook>')
+                payload = xml.encode("utf-8")
+            target.writestr(info, payload)
+    edited = apply_workbook_edits(
+        "m.xlsx", package.getvalue(), [{"sheet": "Model", "cell": "A2", "value": 121}],
+    )
+    with zipfile.ZipFile(BytesIO(edited)) as archive:
+        xml = archive.read("xl/workbook.xml").decode("utf-8")
+    assert xml.index("<calcPr") < xml.index("<extLst")

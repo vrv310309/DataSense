@@ -93,11 +93,12 @@ def apply_workbook_edits(filename: str, content: bytes, changes: list[dict[str, 
                     {"cell": cell_ref.upper(), "value": change["value"]}
                 )
 
+            styles_xml = archive.read("xl/styles.xml") if "xl/styles.xml" in names else None
             edited_parts: dict[str, bytes] = {WORKBOOK_PART: workbook_xml}
             for sheet_name, sheet_changes in grouped.items():
                 part = sheet_parts[sheet_name]
                 edited_parts[part] = _edit_worksheet(
-                    archive.read(part), sheet_name, sheet_changes
+                    archive.read(part), sheet_name, sheet_changes, styles_xml
                 )
 
             with zipfile.ZipFile(output, "w") as rewritten:
@@ -113,7 +114,9 @@ def apply_workbook_edits(filename: str, content: bytes, changes: list[dict[str, 
             "The workbook package could not be edited safely. The source file was not changed."
         ) from exc
 
-    return output.getvalue()
+    result = output.getvalue()
+    _verify_edited_workbook(result, grouped)
+    return result
 
 
 
@@ -142,8 +145,15 @@ def _mark_recalculate_on_open(workbook_xml: bytes) -> bytes:
         return (xml[:match.start()] + tag + xml[match.end():]).encode("utf-8")
 
     closing = "</" + prefix + "workbook>"
-    extension_list = re.search(r"<" + re.escape(prefix) + r"extLst\b", xml)
-    position = extension_list.start() if extension_list else xml.rfind(closing)
+    # CT_Workbook sequence: calcPr precedes these elements; inserting just
+    # before </workbook>/extLst can violate schema order when they exist.
+    following = re.search(
+        r"<" + re.escape(prefix)
+        + r"(?:oleSize|customWorkbookViews|pivotCaches|smartTagPr|smartTagTypes"
+        + r"|webPublishing|fileRecoveryPr|webPublishObjects|extLst)\b",
+        xml,
+    )
+    position = following.start() if following else xml.rfind(closing)
     if position < 0:
         raise WorkbookEditError("The workbook definition is incomplete.")
     calc_tag = f'<{prefix}calcPr fullCalcOnLoad="1" forceFullCalc="1"/>'
@@ -229,7 +239,7 @@ def _validate_value(value: Any, index: int) -> None:
     )
 
 
-def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[str, Any]]) -> bytes:
+def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[str, Any]], styles_xml: bytes | None = None) -> bytes:
     """Patch worksheet cell fragments without reserializing its namespace map."""
     from xml.sax.saxutils import escape
 
@@ -244,6 +254,12 @@ def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[st
     sheet_data_close_tag = "</" + prefix + "sheetData>"
     if xml.find(sheet_data_close_tag, sheet_data_open.end()) < 0 and not sheet_data_open.group(0).rstrip().endswith("/>"):
         raise WorkbookEditError(f"Worksheet '{sheet_name}' has an incomplete sheet data section.")
+
+    protection = re.search(r"<" + re.escape(prefix) + r"sheetProtection\b([^>]*)>", xml)
+    sheet_protected = bool(protection) and not re.search(
+        r"\bsheet\s*=\s*(['\"])(?:0|false)\1", protection.group(1), re.IGNORECASE
+    )
+    unlocked_styles = _unlocked_style_indexes(styles_xml) if sheet_protected else set()
 
     formula_ranges = _xml_reference_ranges(
         xml, prefix, "f", allow_formula_range=True
@@ -377,6 +393,11 @@ def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[st
         return source_xml[:row_match.start()] + new_row + source_xml[row_close_end:]
 
     for change in changes:
+        if sheet_protected and not _cell_is_unlocked(xml, prefix, change["cell"], unlocked_styles):
+            raise WorkbookEditError(
+                f"Cell {sheet_name}!{change['cell']} is locked on a protected sheet. "
+                "Unprotect the sheet in Excel or edit an unlocked input cell."
+            )
         row_number, column_number = coordinate_to_tuple(change["cell"])
         for min_col, min_row, max_col, max_row in formula_ranges:
             if min_col <= column_number <= max_col and min_row <= row_number <= max_row:
@@ -393,7 +414,7 @@ def _edit_worksheet(worksheet_xml: bytes, sheet_name: str, changes: list[dict[st
                     )
         xml = update_row(xml, row_number, change["cell"], change["value"])
 
-    return xml.encode("utf-8")
+    return _refresh_dimension(xml, prefix, changes).encode("utf-8")
 
 
 def _xml_reference_ranges(
@@ -422,3 +443,94 @@ def _xml_reference_ranges(
         if allow_formula_range or min_col != max_col or min_row != max_row:
             ranges.append((min_col, min_row, max_col, max_row))
     return ranges
+
+
+def _unlocked_style_indexes(styles_xml: bytes | None) -> set[int]:
+    """cellXfs indexes whose protection explicitly unlocks the cell."""
+    if not styles_xml:
+        return set()
+    try:
+        root = ET.fromstring(styles_xml)
+    except ET.ParseError:
+        return set()
+    cell_xfs = root.find(f"{{{MAIN_NS}}}cellXfs")
+    if cell_xfs is None:
+        return set()
+    unlocked = set()
+    for index, xf in enumerate(cell_xfs.findall(f"{{{MAIN_NS}}}xf")):
+        protection = xf.find(f"{{{MAIN_NS}}}protection")
+        if protection is not None and protection.attrib.get("locked") in {"0", "false"}:
+            unlocked.add(index)
+    return unlocked
+
+
+def _cell_is_unlocked(xml: str, prefix: str, cell_ref: str, unlocked_styles: set[int]) -> bool:
+    match = re.search(
+        r"<" + re.escape(prefix) + r"c\b(?=[^>]*\br\s*=\s*['\"]"
+        + re.escape(cell_ref) + r"['\"])([^>]*)>",
+        xml, re.IGNORECASE,
+    )
+    if not match:
+        return False  # a new cell on a protected sheet is locked by default
+    style = re.search(r"\bs\s*=\s*['\"](\d+)['\"]", match.group(1))
+    return bool(style) and int(style.group(1)) in unlocked_styles
+
+
+def _refresh_dimension(xml: str, prefix: str, changes: list[dict[str, Any]]) -> str:
+    """Grow <dimension> to cover edited cells so readers that trust it
+    do not miss new rows/columns."""
+    from openpyxl.utils.cell import get_column_letter
+
+    match = re.search(r"<" + re.escape(prefix) + r"dimension\b[^>]*\bref\s*=\s*(['\"])(.*?)\1[^>]*/>", xml)
+    if not match:
+        return xml
+    try:
+        bounds = range_boundaries(match.group(2))
+    except ValueError:
+        return xml
+    if not all(bounds):
+        return xml
+    min_col, min_row, max_col, max_row = bounds
+    for change in changes:
+        row, col = coordinate_to_tuple(change["cell"])
+        min_col, max_col = min(min_col, col), max(max_col, col)
+        min_row, max_row = min(min_row, row), max(max_row, row)
+    ref = f"{get_column_letter(min_col)}{min_row}:{get_column_letter(max_col)}{max_row}"
+    tag = re.sub(r"\bref\s*=\s*(['\"]).*?\1", f'ref="{ref}"', match.group(0), count=1)
+    return xml[:match.start()] + tag + xml[match.end():]
+
+
+def _verify_edited_workbook(content: bytes, grouped: dict[str, list[dict[str, Any]]]) -> None:
+    """Re-open the edited package and confirm every change landed.
+
+    Export must never claim success on a workbook that does not parse or
+    does not contain the requested values.
+    """
+    if not grouped:
+        return
+    try:
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(BytesIO(content), read_only=True, data_only=False)
+        try:
+            for sheet_name, changes in grouped.items():
+                sheet = workbook[sheet_name]
+                for change in changes:
+                    actual = sheet[change["cell"]].value
+                    expected = change["value"]
+                    if isinstance(expected, float) and expected.is_integer():
+                        expected = int(expected)
+                    if actual != expected and not (actual is None and expected in (None, "")):
+                        raise WorkbookEditError(
+                            f"Export verification failed for {sheet_name}!{change['cell']}: "
+                            "the edited copy does not contain the requested value."
+                        )
+        finally:
+            workbook.close()
+    except WorkbookEditError:
+        raise
+    except Exception as exc:
+        raise WorkbookEditError(
+            "Export verification failed: the edited workbook could not be re-opened. "
+            "The source file was not changed."
+        ) from exc
