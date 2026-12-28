@@ -10,7 +10,7 @@ import plotly.express as px
 import streamlit as st
 import streamlit.components.v1 as components
 
-from datasense.engine import add_derived_column, automatic_insights, clean_frame, column_profile, normalize_columns, outlier_report, quality_summary, top_correlations
+from datasense.engine import add_derived_column, automatic_insights, clean_frame, column_profile, normalize_columns, outlier_report, sanitize_frame_for_export, quality_summary, top_correlations
 from datasense.ollama import OllamaError, ask_dataset, list_models
 
 st.set_page_config(page_title="DataSense — Analytics workspace", page_icon="◈", layout="wide", initial_sidebar_state="expanded")
@@ -80,12 +80,12 @@ def parse_dataset(file_bytes: bytes, filename: str) -> pd.DataFrame:
 def make_excel_report(data: pd.DataFrame, profile: pd.DataFrame, correlations: pd.DataFrame, anomalies: pd.DataFrame, notes: str) -> bytes:
     output = BytesIO()
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        data.to_excel(writer, sheet_name="Data", index=False)
-        profile.to_excel(writer, sheet_name="Column profile", index=False)
-        data.describe(include="all").transpose().to_excel(writer, sheet_name="Statistics")
-        correlations.to_excel(writer, sheet_name="Correlations", index=False)
-        anomalies.to_excel(writer, sheet_name="Anomaly screening", index=False)
-        pd.DataFrame({"Analysis notes": notes.splitlines() if notes else ["No notes added."]}).to_excel(writer, sheet_name="Notes", index=False)
+        sanitize_frame_for_export(data).to_excel(writer, sheet_name="Data", index=False)
+        sanitize_frame_for_export(profile).to_excel(writer, sheet_name="Column profile", index=False)
+        sanitize_frame_for_export(data.describe(include="all").transpose()).to_excel(writer, sheet_name="Statistics")
+        sanitize_frame_for_export(correlations).to_excel(writer, sheet_name="Correlations", index=False)
+        sanitize_frame_for_export(anomalies).to_excel(writer, sheet_name="Anomaly screening", index=False)
+        sanitize_frame_for_export(pd.DataFrame({"Analysis notes": notes.splitlines() if notes else ["No notes added."]})).to_excel(writer, sheet_name="Notes", index=False)
     return output.getvalue()
 
 
@@ -337,7 +337,7 @@ with explore:
     filtered = apply_filter(data, filter_col, filter_mode, filter_text, filter_low, filter_high)
     st.caption(f"{len(filtered):,} matching records out of {len(data):,}")
     st.dataframe(filtered.head(2000), use_container_width=True, hide_index=True)
-    st.download_button("↓ Export filtered rows (CSV)", filtered.to_csv(index=False).encode("utf-8"), "datasense_filtered.csv", "text/csv")
+    st.download_button("↓ Export filtered rows (CSV)", sanitize_frame_for_export(filtered).to_csv(index=False).encode("utf-8"), "datasense_filtered.csv", "text/csv")
 
 with analyst:
     st.markdown('<div class="section-label">01 / Local intelligence</div>', unsafe_allow_html=True)
@@ -388,6 +388,6 @@ with export:
         workbook = make_excel_report(data, profile, correlations, anomalies, notes)
         st.download_button("↓ Download full Excel workbook", workbook, "datasense_workbook.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     except Exception as exc: st.error(f"Could not create Excel workbook: {exc}")
-    st.download_button("↓ Download current working data (CSV)", data.to_csv(index=False).encode("utf-8"), "datasense_cleaned_data.csv", "text/csv")
+    st.download_button("↓ Download current working data (CSV)", sanitize_frame_for_export(data).to_csv(index=False).encode("utf-8"), "datasense_cleaned_data.csv", "text/csv")
 
 st.markdown('<div class="footer">DATASENSE · LOCAL-FIRST ANALYTICS WORKSPACE · BUILT FOR DEEPER WORK</div>', unsafe_allow_html=True)
