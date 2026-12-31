@@ -11,7 +11,6 @@ import WorkbookAuditPanel from "./components/WorkbookAuditPanel.jsx";
 import FormulaAuditPanel from "./components/FormulaAuditPanel.jsx";
 import FinanceDataHealthPanel from "./components/FinanceDataHealthPanel.jsx";
 import WorkbookGrid from "./components/WorkbookGrid.jsx";
-import ObservatoryBackdrop from "./components/ObservatoryBackdrop.jsx";
 import { apiFetch, friendlyApiError } from "./api.js";
 import { escapeCsvCell, uniqueHeaders } from "./workbook-utils.js";
 
@@ -538,7 +537,7 @@ function App() {
   );
 
   return (
-    <div className="ds-app">
+    <div className={"ds-app ds-page-" + page}>
       <aside className={"ds-sidebar " + (sidebarOpen ? "open" : "")}>
         <div className="ds-brand">
           <div className="ds-brand-symbol"><img src="/datasense-mark.svg" alt="" /></div>
@@ -596,60 +595,83 @@ function App() {
 
         <main className="ds-content">
           {page === "overview" && (
-            <section className="ds-overview ds-overview-observatory">
+            <section className="ds-overview">
               <section
-                className="ds-observatory-hero"
-                aria-labelledby="ds-observatory-title"
+                className="ds-poppy-hero"
+                aria-labelledby="ds-overview-title"
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => { event.preventDefault(); importFile(event.dataTransfer.files?.[0]); }}
               >
-                <div className="ds-observatory-scene" aria-hidden="true">
-                  <ObservatoryBackdrop />
-                  <div className="ds-scene-coordinate">23°01′N <i/> 72°34′E</div>
-                  <div className="ds-scene-caption"><span>THE DATA OBSERVATORY</span><span>LOCAL / PRIVATE / PRECISE</span></div>
-                </div>
-                <div className="ds-observatory-copy">
-                  <div className="ds-eyebrow ds-hero-eyebrow"><span/> LOCAL-FIRST FINANCIAL OBSERVATORY</div>
-                  <h1 id="ds-observatory-title">Look closer.<br/><em>Find what matters.</em></h1>
-                  <p>A focused workbench for financial models, market data and investment research. Inspect the workbook, follow the evidence, and keep your files on your device.</p>
-                  <div className="ds-hero-actions">
-                    {uploadControl()}
-                    <button className="ds-button ds-button-outline" onClick={openSample}>Explore sample model <ArrowRight size={15}/></button>
+                <span className="ds-poppy-arch" aria-hidden="true"/>
+                <span className="ds-brush ds-brush-one" aria-hidden="true"/>
+                <span className="ds-brush ds-brush-two" aria-hidden="true"/>
+                <span className="ds-brush ds-brush-three" aria-hidden="true"/>
+                <span className="ds-brush ds-brush-four" aria-hidden="true"/>
+                <span className="ds-brush ds-brush-five" aria-hidden="true"/>
+                <span className="ds-lily-pad ds-lily-pad-one" aria-hidden="true"/>
+                <span className="ds-lily-pad ds-lily-pad-two" aria-hidden="true"/>
+                <span className="ds-lily-pad ds-lily-pad-three" aria-hidden="true"/>
+                <div className="ds-hero-meta"><span>Room I · Poppy Field</span><span>Local / Private / Precise</span></div>
+                <div className="ds-hero-grid">
+                  <div className="ds-hero-copy">
+                    <div className="ds-eyebrow"><span/> LOCAL-FIRST WORKBOOK INTELLIGENCE</div>
+                    <h1 id="ds-overview-title">Look closer.<br/><em>Find what matters.</em></h1>
+                    <p>A dark gallery entrance, then a calm paper workspace. Inspect the workbook, follow the evidence, and keep your files on your device.</p>
+                    <div className="ds-hero-actions">
+                      {uploadControl()}
+                      <button className="ds-button ds-button-outline" onClick={openSample}>Explore sample model <ArrowRight size={15}/></button>
+                    </div>
+                    <div className="ds-hero-assurance">
+                      <span><ShieldCheck size={12}/></span>
+                      <b>LOCAL BY DEFAULT</b><i/>
+                      <b>NO CLOUD UPLOAD</b><i/>
+                      <b>AI OPTIONAL</b>
+                    </div>
                   </div>
-                  <div className="ds-hero-assurance">
-                    <span><ShieldCheck size={12}/></span>
-                    <b>LOCAL BY DEFAULT</b><i/>
-                    <b>NO CLOUD UPLOAD</b><i/>
-                    <b>AI OPTIONAL</b>
-                  </div>
+                  <aside className="ds-hero-canvas-wrap" aria-label="Sample workbook preview">
+                    <div className="ds-hero-canvas">
+                      <div className="ds-canvas-label"><span>Income Statement</span><span>FY2025E</span></div>
+                      <h2>Evidence, framed.</h2>
+                      <p>No orbit. No fake 3D. Just the model, spotlit.</p>
+                      <div className="ds-mini-grid">
+                        {SAMPLE_SHEETS[0].rows.slice(0, 4).map((row) => (
+                          <div key={row.Metric}><span>{row.Metric}</span><b>{fmt(row.FY2024A)}</b><b>{fmt(row.FY2025E)}</b></div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="ds-canvas-caption">Three-statement model, local session<small>Original file untouched</small></div>
+                  </aside>
                 </div>
-                <div className="ds-hero-index" aria-hidden="true"><strong>01</strong><small>DATA<br/>OBSERVATORY</small></div>
-                <div className="ds-hero-bottomline"><span>ANALYSE · RECONCILE · DECIDE</span><span>DRAG A WORKBOOK ANYWHERE INTO THIS SCENE</span></div>
+                <div className="ds-hero-reflection" aria-hidden="true"/>
+                <div className="ds-hero-timeline" aria-label="Workflow">
+                  <span className="active">01 · Open</span><span>02 · Inspect</span><span>03 · Audit</span><span>04 · Decide</span>
+                </div>
+                <div className="ds-hero-drop-note">Drag a workbook anywhere into this room</div>
               </section>
 
               {error && <div className="ds-error" role="alert">{error}</div>}
 
-              <div className="ds-section-heading ds-observatory-section-heading">
+              <div className="ds-section-heading">
                 <div><span>THE WORKBENCH</span><h2>Built around the work.</h2></div>
                 <span>LOCAL TOOLS / FINANCIAL DATA</span>
               </div>
-              <div className="ds-tools-grid ds-observatory-tools">
+              <div className="ds-tools-grid">
                 <article className="ds-tool-card ready">
-                  <div className="ds-tool-icon"><Table2 size={18}/></div>
+                  <small className="ds-room-label">Room I</small>
                   <div className="ds-tool-state">AVAILABLE</div>
                   <h3>Workbook intelligence</h3>
                   <p>Inspect sheets, profile fields, filter records and edit safely in a virtualized workbook grid.</p>
                   <span>CSV · EXCEL · MULTI-SHEET</span>
                 </article>
                 <article className="ds-tool-card ready">
-                  <div className="ds-tool-icon"><FileCheck2 size={18}/></div>
+                  <small className="ds-room-label">Room II</small>
                   <div className="ds-tool-state">AVAILABLE</div>
                   <h3>Formula & data integrity</h3>
                   <p>Trace formula dependencies and review workbook structure, market-data quality and date consistency.</p>
                   <span>FORMULA AUDIT · DATA HEALTH</span>
                 </article>
                 <article className="ds-tool-card">
-                  <div className="ds-tool-icon sage"><BarChart3 size={18}/></div>
+                  <small className="ds-room-label">Room III</small>
                   <div className="ds-tool-state">ROADMAP</div>
                   <h3>Research & reconciliation</h3>
                   <p>A considered foundation for valuation workflows, dataset comparison and reproducible quantitative research.</p>
@@ -657,30 +679,19 @@ function App() {
                 </article>
               </div>
 
-              <div className="ds-signal-console">
-                <div className="ds-signal-copy">
-                  <div className="ds-card-topline"><span>02 / DECISION SIGNAL</span><span className="ds-signal-live"><i/> LOCAL ENGINE {engineLabel}</span></div>
-                  <h2>Turn spreadsheet noise<br/><em>into a point of view.</em></h2>
+              <section className="ds-engine-strip" aria-label="Local engine and workflow">
+                <div className="ds-engine-copy">
+                  <div className="ds-card-topline"><span>LOCAL ENGINE</span><span className="ds-engine-live"><i/> {engineLabel}</span></div>
+                  <h2>Turn spreadsheet noise <em>into a point of view.</em></h2>
                   <p>DataSense keeps the familiar grid, then adds the checks, context and traceability you need before a number reaches a model, memo or investment committee.</p>
-                  <div className="ds-signal-pills"><span><ShieldCheck size={13}/> LOCAL BY DEFAULT</span><span><Activity size={13}/> FORMULA AWARE</span><span><LockKeyhole size={13}/> SOURCE PRESERVED</span></div>
+                  <div className="ds-engine-pills"><span><ShieldCheck size={13}/> LOCAL BY DEFAULT</span><span><Activity size={13}/> FORMULA AWARE</span><span><LockKeyhole size={13}/> SOURCE PRESERVED</span></div>
                 </div>
-                <div className="ds-signal-orbit" aria-hidden="true">
-                  <div className="ds-orbit orbit-one"><span/></div>
-                  <div className="ds-orbit orbit-two"><span/></div>
-                  <div className="ds-orbit orbit-three"><span/></div>
-                  <div className="ds-orbit-core"><strong>DS</strong><small>ANALYST<br/>MODE</small></div>
-                  <span className="ds-signal-coordinate coordinate-one">01 / TRACE</span>
-                  <span className="ds-signal-coordinate coordinate-two">02 / CHECK</span>
-                  <span className="ds-signal-coordinate coordinate-three">03 / DECIDE</span>
-                </div>
-              </div>
-              <div className="ds-observatory-method">
-                <div><span>01</span><strong>Bring the data</strong><small>Open a local workbook or CSV.</small></div>
-                <i/>
-                <div><span>02</span><strong>Inspect the evidence</strong><small>Profile, audit and trace the details.</small></div>
-                <i/>
-                <div><span>03</span><strong>Work with confidence</strong><small>Make safe edits and export a copy.</small></div>
-              </div>
+                <ol className="ds-method-list">
+                  <li><span>01</span><div><strong>Bring the data</strong><small>Open a local workbook or CSV.</small></div></li>
+                  <li><span>02</span><div><strong>Inspect the evidence</strong><small>Profile, audit and trace the details.</small></div></li>
+                  <li><span>03</span><div><strong>Work with confidence</strong><small>Make safe edits and export a copy.</small></div></li>
+                </ol>
+              </section>
 
               <div className="ds-bottom-note">
                 <div><ShieldCheck size={16}/><span><strong>Private by design.</strong> Current workbook workflows run locally. No cloud account or remote AI is required.</span></div>
@@ -688,7 +699,6 @@ function App() {
               </div>
             </section>
           )}
-
           {page === "workbooks" && (
             <section className="ds-workbooks">
               {!dataset ? (
@@ -704,7 +714,7 @@ function App() {
               ) : (
                 <>
                   <div className="ds-page-title-row ds-workbook-title-row">
-                    <div><div className="ds-eyebrow"><span/> WORKBOOK / ACTIVE SESSION</div><h1>{dataset.name}</h1><p>{dataset.fileSize ? bytes(dataset.fileSize) + " · " : "Illustrative sample · "}{dataset.sheets.length} worksheets · original source remains untouched</p></div>
+                    <div><div className="ds-eyebrow"><span/> ROOM II · WORKBOOK / ACTIVE SESSION</div><h1>{dataset.name}</h1><p>{dataset.fileSize ? bytes(dataset.fileSize) + " · " : "Illustrative sample · "}{dataset.sheets.length} worksheets · original source remains untouched</p></div>
                     <div className="ds-title-actions">
                       <button className="ds-button ds-button-light" onClick={undo} disabled={!history.past.length} title="Undo (Ctrl+Z)"><Undo2 size={15}/> Undo</button>
                       <button className="ds-button ds-button-light" onClick={redo} disabled={!history.future.length} title="Redo (Ctrl+Y)"><Redo2 size={15}/> Redo</button>
@@ -723,11 +733,11 @@ function App() {
                     <span>{activeSheet.toUpperCase()}</span>
                   </div>
 
-                  <div className="ds-signal-rail" aria-label="Workbook signal summary">
+                  <div className="ds-status-rail" aria-label="Workbook status summary">
                     <div><span className="ds-rail-label">SHEET CHECK (BASIC)</span><strong className={workbookSignal.toLowerCase().replaceAll(" ", "-")} title="Based only on active-sheet completeness, exact duplicate rows and cached formula errors — not a full audit">{workbookSignal}</strong></div>
                     <div><span className="ds-rail-label">WORKSHEETS</span><strong>{dataset.sheets.length}</strong></div>
                     <div><span className="ds-rail-label">FORMULAS FOUND</span><strong>{fmt(formulaTotal)}</strong></div>
-                    <div className="ds-rail-pulse"><span className="ds-rail-label">LOCAL ENGINE</span><span className="ds-pulse-bars"><i/><i/><i/><i/></span><small>{engineLabel}</small></div>
+                    <div><span className="ds-rail-label">LOCAL ENGINE</span><strong>{engineLabel}</strong></div>
                   </div>
 
                   <div className="ds-sheet-tabs" role="tablist" aria-label="Workbook worksheets">
@@ -749,12 +759,12 @@ function App() {
                   <div className="ds-data-panel">
                     <div className="ds-panel-toolbar">
                       <div className="ds-view-tabs" role="tablist" aria-label="Workbook views">
-                        <button className={tab === "grid" ? "active" : ""} onClick={() => setTab("grid")}><Table2 size={14}/> Data grid</button>
-                        <button className={tab === "fields" ? "active" : ""} onClick={() => setTab("fields")}><Database size={14}/> Field profile</button>
-                        <button className={tab === "diagnostics" ? "active" : ""} onClick={() => setTab("diagnostics")}><FileCheck2 size={14}/> Diagnostics</button>
+                        <button role="tab" aria-selected={tab === "grid"} className={tab === "grid" ? "active" : ""} onClick={() => setTab("grid")}><Table2 size={14}/> Data grid</button>
+                        <button role="tab" aria-selected={tab === "fields"} className={tab === "fields" ? "active" : ""} onClick={() => setTab("fields")}><Database size={14}/> Field profile</button>
+                        <button role="tab" aria-selected={tab === "diagnostics"} className={tab === "diagnostics" ? "active" : ""} onClick={() => setTab("diagnostics")}><FileCheck2 size={14}/> Diagnostics</button>
                       </div>
                       <div className="ds-panel-actions">
-                        {tab === "grid" && <label className="ds-search"><Search size={15}/><input id="ds-global-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search all fields…"/><kbd>/</kbd></label>}
+                        {tab === "grid" && <label className="ds-search"><Search size={15}/><input id="ds-global-search" aria-label="Search all fields" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search all fields…"/><kbd>/</kbd></label>}
                         {tab === "grid" && <button className="ds-utility-button" onClick={() => setQuery("")}><Filter size={14}/> Clear search</button>}
                       </div>
                     </div>
