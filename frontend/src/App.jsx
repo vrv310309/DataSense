@@ -634,8 +634,9 @@ function App() {
                       <h2>Evidence, framed.</h2>
                       <p>No orbit. No fake 3D. Just the model, spotlit.</p>
                       <div className="ds-mini-grid">
+                        <div className="ds-mini-grid-head"><span>USD mm, unless %</span><b>FY2024A</b><b>FY2025E</b></div>
                         {SAMPLE_SHEETS[0].rows.slice(0, 4).map((row) => (
-                          <div key={row.Metric}><span>{row.Metric}</span><b>{fmt(row.FY2024A)}</b><b>{fmt(row.FY2025E)}</b></div>
+                          <div key={row.Metric}><span>{row.Metric}</span><b>{fmt(row.FY2024A)}{row.Unit === "%" ? "%" : ""}</b><b>{fmt(row.FY2025E)}{row.Unit === "%" ? "%" : ""}</b></div>
                         ))}
                       </div>
                     </div>

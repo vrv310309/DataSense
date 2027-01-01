@@ -768,6 +768,8 @@ button:disabled { cursor: not-allowed; }
 }
 
 .ds-mini-grid span { color: var(--muted); }
+.ds-mini-grid > .ds-mini-grid-head { padding: 8px 0; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+.ds-mini-grid-head b { color: var(--muted); font-weight: 600; }
 .ds-mini-grid b { font-weight: 600; }
 
 .ds-canvas-caption {
